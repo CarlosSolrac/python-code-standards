@@ -56,8 +56,9 @@ per check, pass or fail:
   inside each task's subagent, so this tests the nesting too. A failure is not fatal —
   nightshift logs reviews as pending — but say so.
 - **Watchdog hook installed.** `~/.copilot/hooks/nightshift.json` (or `$COPILOT_HOME/hooks/`)
-  exists, parses, and runs `nightshift-hook.ps1` for `agentStop` and for `notification`
-  with matcher `permission_prompt`, at a path that exists. Without it, a turn that ends
+  exists, parses, and runs `nightshift-hook.ps1` for `agentStop`, for `notification`
+  with matcher `permission_prompt`, and for `preToolUse` with matcher `ask_user`, at a path
+  that exists. Without it, a turn that ends
   early ends the night.
 - **Session will not prompt.** The night needs a session started with autopilot and every
   permission allowed, for example

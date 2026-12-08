@@ -313,8 +313,9 @@ night:
 - **Keeping it going.** `copilot/nightshift/hooks/nightshift-hook.ps1`, installed as
   `~/.copilot/hooks/nightshift.json` (see
   [Copilot CLI nightshift](docs/manual-setup.md#copilot-cli-nightshift)), blocks the
-  session's `agentStop` while its log is open, so a turn that ends early starts again, and
-  logs any permission prompt. It needs PowerShell (5.1 or 7) and git.
+  session's `agentStop` while its log is open, so a turn that ends early starts again,
+  denies `ask_user` so a would-be question becomes a decision entry, and logs any
+  permission prompt. It needs PowerShell (5.1 or 7) and git.
 - **Reviews.** Every review runs on the Copilot review model from the `## Models (Copilot)`
   block (default GPT-6 Astra), never the Codex plugin. `adversarial=thorough` runs a deep
   review with GPT-6 Astra, gpt-6.1-sol, gpt-5.3-codex, gemini-4-argon, grok-4.7 and

@@ -68,6 +68,20 @@ function Test-Blocks([string]$Name, [string]$Out, [string]$Log) {
     Check $Name $ok "got '$Out'"
 }
 
+function Test-Denies([string]$Name, [string]$Out, [string]$Log) {
+    $reason = $null
+    try {
+        $json = $Out | ConvertFrom-Json
+        $keys = @($json.PSObject.Properties.Name)
+        if (($json.permissionDecision -ceq 'deny') -and ($keys.Count -eq 2)) { $reason = $json.permissionDecisionReason }
+    }
+    catch { $reason = $null }
+    $ok = $reason -and $reason.StartsWith('Unattended nightshift: nobody can answer. ', [StringComparison]::Ordinal) -and
+        $reason.Contains('decision entry') -and $reason.Contains('act on it') -and
+        $reason.EndsWith("Log: $Log", [StringComparison]::OrdinalIgnoreCase) -and $Out -notmatch "`n"
+    Check $Name $ok "got '$Out'"
+}
+
 function Test-Silent([string]$Name, [string]$Out) {
     Check $Name (($Out -eq '') -and ($script:exitCode -eq 0)) "got '$Out', exit $script:exitCode"
 }
@@ -148,6 +162,21 @@ try {
 
     $out = Invoke-Hook notification (New-Payload day -Extra $prompt)
     Check 'notification ignores another session' (($out -eq '') -and ([IO.File]::ReadAllText($log) -ceq $before)) "out '$out'"
+
+    Clear-Logs
+    $ask = @{ toolName = 'ask_user'; toolArgs = '{"question":"Which one?"}' }
+    $askPascal = @{ tool_name = 'AskUserQuestion'; tool_input = @{ question = 'Which one?' } }
+    $log = Write-TestLog $repo 'LOG-2026-11-18.md' 'in progress' 'night'
+    Test-Denies 'preToolUse denies ask_user in progress' (Invoke-Hook preToolUse (New-Payload night -Extra $ask)) $log
+    Test-Denies 'preToolUse denies PascalCase AskUserQuestion' (Invoke-Hook preToolUse (New-Payload night -IdKey session_id -Extra $askPascal)) $log
+    Test-Silent 'preToolUse ignores another session' (Invoke-Hook preToolUse (New-Payload day -Extra $ask))
+    Test-Silent 'preToolUse ignores other tools' (Invoke-Hook preToolUse (New-Payload night -Extra @{ toolName = 'bash'; toolArgs = '{}' }))
+    $log = Write-TestLog $repo 'LOG-2026-11-18.md' 'waiting for reviews' 'night'
+    Test-Denies 'preToolUse denies ask_user while waiting for reviews' (Invoke-Hook preToolUse (New-Payload night -Extra $ask)) $log
+    Write-TestLog $repo 'LOG-2026-11-18.md' 'complete' 'night' | Out-Null
+    Test-Silent 'preToolUse passes once complete' (Invoke-Hook preToolUse (New-Payload night -Extra $ask))
+    Clear-Logs
+    Test-Silent 'preToolUse passes without a log' (Invoke-Hook preToolUse (New-Payload night -Extra $ask))
 }
 catch {
     Write-Output "FAIL setup: $_"

@@ -27,6 +27,11 @@ type Substitutions = list[tuple[str, str]]
 MIRRORS: dict[str, dict[str, Substitutions]] = {
     "nightshift": {
         "Authority": [("Every other rule from CLAUDE.md files and skills", "Every other rule from the user's instruction files and skills")],
+        "Never wait for an answer": [
+            ("never ask the user, never enter plan mode, and never end", "never ask the user and never end"),
+            ("The hook (*Running it*) enforces this: it denies `AskUserQuestion` and `EnterPlanMode` with", "The hook (*Keeping the night going*) enforces this: it denies `ask_user` with"),
+            ("while the log is `in progress`.", "while the log is `in progress` or `waiting for reviews`."),
+        ],
         "Plan": [],
         "Close-the-session warning": [("its permission mode was chosen so nothing would stop for you", "it ran in autopilot with every permission allowed, so nothing would stop for you")],
         "Decisions": [("design tradeoffs raised in code review", "design tradeoffs raised in review")],

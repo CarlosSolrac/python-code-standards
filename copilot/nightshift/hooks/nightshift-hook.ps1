@@ -1,4 +1,5 @@
-# Nightshift's GitHub Copilot CLI hook. Install it for the notification and agentStop events.
+# Nightshift's GitHub Copilot CLI hook. Install it for the notification and agentStop events,
+# and for preToolUse with matcher ask_user.
 #
 # It acts only in a session running a night: one whose id is recorded as `Session:` in a
 # .nightshift\LOG-*.md whose Status is `in progress` or `waiting for reviews`, in any worktree
@@ -7,10 +8,13 @@
 # notification: a permission prompt was shown although nightshift runs in autopilot; record it
 #   in the log's timeline.
 # agentStop: the watchdog. Block the stop and tell the agent to continue the night.
+# preToolUse: deny ask_user (AskUserQuestion in the PascalCase payload) and tell the agent to
+#   write the question up as a decision entry in the log instead, then act on it. Any other
+#   tool gets no output.
 #
 # Any failure exits 0 without output: these events must never break the session.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', 'Event', Justification = '-Event is the installed hook command line; $Event is automatic only inside event actions.')]
-param([Parameter(Mandatory)][ValidateSet('notification', 'agentStop')][string]$Event)
+param([Parameter(Mandatory)][ValidateSet('notification', 'agentStop', 'preToolUse')][string]$Event)
 
 function Invoke-Git {
     # Returns git's stdout lines, or nothing when git fails; stderr never reaches the caller.
@@ -68,6 +72,7 @@ try {
     if (-not $sessionId) { $sessionId = $payload.session_id }
     if (-not $sessionId) { exit 0 }
     if ($Event -eq 'notification' -and $payload.notification_type -cne 'permission_prompt') { exit 0 }
+    if ($Event -eq 'preToolUse' -and $payload.toolName -cne 'ask_user' -and $payload.tool_name -cne 'AskUserQuestion') { exit 0 }
 
     $directory = (Get-Location).Path
     if ($payload.cwd -and (Test-Path -LiteralPath $payload.cwd -PathType Container)) { $directory = $payload.cwd }
@@ -83,6 +88,12 @@ try {
         $text = "- $time Permission prompt shown although nightshift runs in autopilot: this session may be waiting for an approval.$newline"
         if ($content.Length -gt 0 -and -not $content.EndsWith("`n")) { $text = $newline + $text }
         [IO.File]::AppendAllText($log.FullName, $text, (New-Object Text.UTF8Encoding $false))
+        exit 0
+    }
+
+    if ($Event -eq 'preToolUse') {
+        $reason = "Unattended nightshift: nobody can answer. Do not ask. Write the question up as a decision entry in the nightshift log: the issue, described with one or more examples; the options; the pros and cons of each, with examples where they help; your choice; why; and how to reverse it. Then act on it and continue. This is a decision, not a blocker. Log: $($log.FullName)"
+        [Console]::Out.WriteLine(([ordered]@{ permissionDecision = 'deny'; permissionDecisionReason = $reason } | ConvertTo-Json -Compress))
         exit 0
     }
 
