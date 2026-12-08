@@ -142,7 +142,7 @@ Check once and record the results under `## Setup` in the log.
 - Codex: resolve the companion script
   (`ls ~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs | sort -V | tail -1`)
   and run `node "$CX" status --json`. If it is missing or fails, follow *When Codex is
-  unavailable*: the work goes on and every review waits until Codex answers.
+  unavailable*: reviews go to the fallback reviewers, and wait only when none answers.
 - Codex stop gate: read `config.stopReviewGate` from the same status output. If it is on,
   log it under *Needs you* with `node "$CX" setup --disable-review-gate` and continue; do
   not change it yourself, because it is tool configuration outside the repository.
@@ -234,7 +234,8 @@ The task subagent works through these:
    pending (see *When Codex is unavailable*). Push, and open a ready (not draft) PR whose
    body lists what changed, how it was verified, and the decision and blocker entries for
    this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is green,
-   the whole-branch and adversarial Codex reviews have no reproduced findings left, and the
+   the whole-branch and adversarial reviews, by Codex or a fallback reviewer (*When Codex is
+   unavailable*), have no reproduced findings left, and the
    PR changes nothing under `.github/workflows/`, and its base is the default branch, run
    `gh pr merge --merge --delete-branch`, then `git fetch --prune` and base the next task on
    `origin/<default>`; never switch or pull in the user's own checkout. Delete the local
@@ -295,8 +296,19 @@ see the work was reviewed, and put the adversarial verdict in the PR body.
 
 ### When Codex is unavailable
 
-A review can fail mid-night — a usage limit, an outage, an expired login. Work never waits
-on Codex, but a failed review is postponed, not skipped: the user wants every one of them run.
+A review can fail mid-night — a usage limit, an outage, an expired login. Then run the same
+review with the next reviewer in the fallback order that the user's CLAUDE.md *Models* block
+names (today: a `fable` subagent, then `copilot`), each only when the one before is
+unavailable. A Fable review is an Agent call with `model: "fable"`; a Copilot review is
+`copilot -p "<brief>"`. Either one gets a brief naming the worktree, the command that prints
+the exact diff, the task and its done-check, and for the adversarial point the same challenge
+Codex gets; it reports findings and changes nothing. A fallback review counts as that review
+point: handle its findings as *Codex reviews* handles Codex's, name the reviewer in the
+timeline, the plan table (for example `5 + adversarial, 2 by Fable`) and the PR body, and
+merge as usual. Retry Codex first at the next review point.
+
+When the block names no fallback, or every reviewer in it fails too, work still never waits,
+but the failed review is postponed, not skipped: the user wants every one of them run.
 
 1. **Log the failure** under `## Reviews pending`: the task, which review point it was, the
    job id, the error text, and the retry time if Codex gave one. Note it in the timeline.

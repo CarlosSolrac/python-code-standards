@@ -79,6 +79,10 @@ def test_defaults_are_sonnet_coordinating_and_opus_coding() -> None:
     assert ModelChoices(coordinator="sonnet", coding="opus", reviewer_provider="codex", reviewer_model="gpt-6.1-sol") == DEFAULTS
 
 
+def test_the_only_suggested_codex_model_is_gpt_6_1_sol() -> None:
+    assert setup_models.SUGGESTED["codex"] == ("gpt-6.1-sol",)
+
+
 def test_stored_choices_are_none_without_a_block() -> None:
     assert stored_choices("# Mine\n") is None
 
@@ -136,7 +140,7 @@ def test_ask_choices_keeps_the_stored_model_while_the_provider_is_unchanged() ->
 
 
 def test_ask_choices_asks_the_provider_again_until_it_is_known(capsys: pytest.CaptureFixture[str]) -> None:
-    assert ask_choices(DEFAULTS, replies("", "", "gemini", "codex", "gpt-5.4-mini")).reviewer_model == "gpt-5.4-mini"
+    assert ask_choices(DEFAULTS, replies("", "", "gemini", "codex", "gpt-6.2-sol")).reviewer_model == "gpt-6.2-sol"
     assert "Answer codex or claude." in capsys.readouterr().out
 
 
