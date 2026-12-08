@@ -68,7 +68,11 @@ from stopping while the log is `in progress`. That denial is a decision, not a b
 
 ## Start of every wake-up
 
-If the user typed `/nightshift off`, follow *Pausing for the user* and do nothing below.
+If the user typed `/nightshift off`, follow *Pausing for the user* and do nothing below. A
+watchdog wake-up (prompt starting `Nightshift watchdog:`) first reads `.nightshift/.present`
+beside tonight's log: if it reads `<this session id> <that log's file name>` (the session id
+is the log's `Session:` line), the night is paused for the user: do nothing, write nothing,
+and end the turn.
 
 1. Find tonight's log: the newest `.nightshift/LOG-*.md` in the repository root whose
    `Status:` is `in progress` or `waiting for Codex`. If there is one, resume from it, with
@@ -467,4 +471,6 @@ into it does nothing special: the hook still answers for the night until you typ
 
 `/nightshift off` makes the hook step aside for this session, so the user can talk to it.
 Reply in one line that nightshift is paused for this session; do no night work and change
-nothing else. Typing `/nightshift` again resumes the night.
+nothing else. Only `off` as the exact first argument, in lower case, pauses; anything else
+typed after `/nightshift` (including `OFF` or `off.`), or `/nightshift` alone, resumes the
+night. While paused, a watchdog wake-up skips its work.

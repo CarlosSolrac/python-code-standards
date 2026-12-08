@@ -11,7 +11,7 @@
 #
 # UserPromptSubmit, no output: `/nightshift off` in a running night pauses it for the user:
 # write `<session id> <log file name>` to .nightshift/.present beside the log. Any other
-# prompt starting with /nightshift resumes: remove every .present this session wrote, in every
+# prompt starting with the whole word /nightshift resumes (not /nightshift-foo): remove every .present this session wrote, in every
 # .nightshift directory searched below, whether or not a night runs yet. Every other prompt,
 # the watchdog's included, changes nothing. While .present names this session and the chosen
 # log, every event below except Notification gets no output; a marker from an earlier night's
@@ -61,7 +61,7 @@ lead='"prompt" *: *"([[:space:]]|\\[nrt])*/nightshift'
 if [ "$event" = UserPromptSubmit ]; then
 	if printf '%s' "$input" | grep -qE "$lead"'([[:space:]]|\\[nrt])+off([[:space:]]|\\[nrt]|")'; then
 		[ -n "$log" ] && printf '%s %s\n' "$session" "${log##*/}" >"${log%/*}/.present"
-	elif printf '%s' "$input" | grep -qE "$lead"; then
+	elif printf '%s' "$input" | grep -qE "$lead"'([[:space:]]|\\[nrt]|")'; then
 		for dir in "${dirs[@]}"; do
 			owner=""
 			[ -f "$dir/.present" ] && read -r owner _ <"$dir/.present"

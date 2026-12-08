@@ -199,6 +199,15 @@ expect "/nightshift with arguments ends the pause" "$(marked)" ""
 progress LOG-2026-10-17.md
 expect "Stop is blocked again after /nightshift with arguments" \
 	"$(stop "$repo" night-session)" "$block"
+for text in '/nightshift-foo' '/nightshiftoff'; do
+	prompt "$repo" night-session '/nightshift off' >/dev/null
+	prompt "$repo" night-session "$text" >/dev/null
+	expect "$text keeps the pause" "$(marked)" "night-session LOG-2026-10-17.md"
+	progress LOG-2026-10-17.md
+	expect "Stop passes after $text" "$(stop "$repo" night-session)" ""
+done
+prompt "$repo" night-session '/nightshift' >/dev/null
+expect "/nightshift ends the pause after a longer command" "$(marked)" ""
 
 printf 'day-session LOG-2026-10-17.md\n' >"$present"
 expect "a marker naming another session does not silence this session" \
