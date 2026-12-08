@@ -1,5 +1,7 @@
 Not for nightshift: every item edits Claude memory under ~/.claude/projects/, outside this repository. Suggested 2026-10-16; apply each only after the user agrees.
 
+**Status: all four done 2026-12-08, with the user's approval.** The quality-gates edit had already been made; the ParquetToXL note now says enums still fail on its `main` and the staged `chore/standards-upgrade` branch lifts that.
+
 python-code-standards, quality-gates-project-state.md: remove the "Next: production trial in a new session" paragraph and its "Offered but not run: leave-one-out mutation analysis" sentence, and the "next: production trial" part of its MEMORY.md line, unless the production trial is still planned.
 
 python-code-standards, ignore-research-md.md: it calls RESEARCH.md "untracked", but the file is tracked. Fix that word, or delete the memory now that RESEARCH.md itself starts with a PAUSED line.
