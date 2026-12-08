@@ -305,7 +305,10 @@ the exact diff, the task and its done-check, and for the adversarial point the s
 Codex gets; it reports findings and changes nothing. A fallback review counts as that review
 point: handle its findings as *Codex reviews* handles Codex's, name the reviewer in the
 timeline, the plan table (for example `5 + adversarial, 2 by Fable`) and the PR body, and
-merge as usual. Retry Codex first at the next review point.
+merge as usual. Retry Codex first at the next review point. Each review point is its own
+call, in the order *Codex reviews* gives: never fold the whole-branch and adversarial
+points into one brief, because the adversarial review starts only once the whole-branch
+review is clean, and Codex is retried before it.
 
 When the block names no fallback, or every reviewer in it fails too, work still never waits,
 but the failed review is postponed, not skipped: the user wants every one of them run.
