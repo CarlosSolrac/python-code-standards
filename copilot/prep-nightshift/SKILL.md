@@ -48,6 +48,10 @@ per check, pass or fail:
   `origin/` prefix to get `main`); compare
   `git rev-list --left-right --count <default>...origin/<default>` (want `0 0`).
 - **gh logged in.** `gh auth status`.
+- **Push needs no prompt.** `git -c credential.interactive=never push --dry-run origin
+  <default>` succeeds (it runs the same in bash and PowerShell). A credential sign-in
+  window would hold the night's first push until morning; the fix to offer is
+  `gh auth setup-git`.
 - **Models set.** The `## Models (Copilot)` block exists in
   `~/.copilot/copilot-instructions.md` (nightshift's *Host facts*); report the coding and
   review model ids it gives, or the defaults that apply without it.

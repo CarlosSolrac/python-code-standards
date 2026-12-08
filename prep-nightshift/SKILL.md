@@ -45,6 +45,10 @@ per check, pass or fail:
   `origin/` prefix to get `main`); compare
   `git rev-list --left-right --count <default>...origin/<default>` (want `0 0`).
 - **gh logged in.** `gh auth status`.
+- **Push needs no prompt.** `git -c credential.interactive=never push --dry-run origin
+  <default>` succeeds (it runs the same in bash and PowerShell). A credential sign-in
+  window would hold the night's first push until morning; the fix to offer is
+  `gh auth setup-git`.
 - **Codex answers.** Resolve `$CX` as nightshift's *Preflight* does and run
   `node "$CX" status --json`.
 - **Codex stop gate off.** Read `config.stopReviewGate` from that status output. The gate
