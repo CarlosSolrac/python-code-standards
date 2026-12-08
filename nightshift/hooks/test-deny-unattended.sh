@@ -152,33 +152,84 @@ prompt() {  # prompt <dir> <session> <text>: print the hook's stdout for a UserP
 		(cd "$1" && bash "$hook")
 }
 
+progress() {  # progress <log file>: append a timeline line, so the next Stop is blocked again
+	printf -- '- 02:30 step %s\n' "$RANDOM$RANDOM" >>"$repo/.nightshift/$1"
+}
+
+marked() {  # marked: print the marker's content, or nothing when there is none
+	cat "$present" 2>/dev/null
+}
+
+block='"decision":"block"'
 present=$repo/.nightshift/.present
-expect "a prompt prints nothing" "$(prompt "$repo" night-session 'fix the tests')" ""
-expect "a prompt marks the user present" "$(cat "$present" 2>/dev/null)" "night-session"
-expect "Stop passes while the user is present" "$(stop "$repo" night-session)" ""
-expect "a question passes while the user is present" \
+for text in 'good morning' '<task-notification>done</task-notification>' \
+	'Nightshift watchdog: check the night'; do
+	expect "'$text' prints nothing" "$(prompt "$repo" night-session "$text")" ""
+	expect "'$text' marks nobody present" "$(marked)" ""
+	progress LOG-2026-10-17.md
+	expect "Stop is blocked after '$text'" "$(stop "$repo" night-session)" "$block"
+done
+expect "/nightshift offline prints nothing" "$(prompt "$repo" night-session '/nightshift offline')" ""
+expect "/nightshift offline is not off" "$(marked)" ""
+prompt "$repo" day-session '/nightshift off' >/dev/null
+expect "/nightshift off outside a running night marks nobody present" "$(marked)" ""
+
+expect "/nightshift off prints nothing" "$(prompt "$repo" night-session ' \n/nightshift off')" ""
+expect "/nightshift off names the session and the log" \
+	"$([ "$(marked)" = 'night-session LOG-2026-10-17.md' ] && echo exact)" "exact"
+progress LOG-2026-10-17.md
+expect "Stop passes after /nightshift off" "$(stop "$repo" night-session)" ""
+expect "a question passes after /nightshift off" \
 	"$(tool "$repo" PreToolUse night-session AskUserQuestion)" ""
-expect "a permission prompt passes while the user is present" \
+expect "a permission prompt passes after /nightshift off" \
 	"$(tool "$repo" PermissionRequest night-session Bash)" ""
 run "$repo" Notification night-session >/dev/null
-expect "notification still logs while the user is present" \
+expect "notification still logs after /nightshift off" \
 	"$(tail -1 "$repo/.nightshift/LOG-2026-10-17.md")" "Permission prompt shown"
-expect "a watchdog prompt prints nothing" \
-	"$(prompt "$repo" night-session 'Nightshift watchdog: check the night')" ""
-expect "a watchdog prompt keeps the user present" "$(cat "$present" 2>/dev/null)" "night-session"
-rm -f "$present"
-prompt "$repo" night-session 'Nightshift watchdog: check the night' >/dev/null
-expect "a watchdog prompt does not mark the user present" "$([ -e "$present" ] && echo present)" ""
-prompt "$repo" night-session 'fix the tests' >/dev/null
-expect "/nightshift prints nothing" "$(prompt "$repo" night-session '  /nightshift resume')" ""
-expect "/nightshift ends the presence" "$([ -e "$present" ] && echo present)" ""
-expect "Stop is blocked again after /nightshift" "$(stop "$repo" night-session)" '"decision":"block"'
-printf 'day-session\n' >"$present"
-expect "another session's presence does not silence this session" \
+expect "a plain prompt keeps the pause" "$(prompt "$repo" night-session 'good morning')$(marked)" \
+	"night-session LOG-2026-10-17.md"
+expect "/nightshift prints nothing" "$(prompt "$repo" night-session '  /nightshift')" ""
+expect "/nightshift ends the pause" "$(marked)" ""
+progress LOG-2026-10-17.md
+expect "Stop is blocked again after /nightshift" "$(stop "$repo" night-session)" "$block"
+prompt "$repo" night-session '/nightshift off now' >/dev/null
+expect "/nightshift off followed by text pauses" "$(marked)" "night-session LOG-2026-10-17.md"
+prompt "$repo" night-session '/nightshift adversarial=thorough' >/dev/null
+expect "/nightshift with arguments ends the pause" "$(marked)" ""
+progress LOG-2026-10-17.md
+expect "Stop is blocked again after /nightshift with arguments" \
+	"$(stop "$repo" night-session)" "$block"
+
+printf 'day-session LOG-2026-10-17.md\n' >"$present"
+expect "a marker naming another session does not silence this session" \
+	"$(tool "$repo" PreToolUse night-session AskUserQuestion)" "$decision"
+prompt "$repo" night-session '/nightshift' >/dev/null
+expect "/nightshift keeps another session's marker" "$(marked)" "day-session"
+printf 'night-session LOG-2026-10-16.md\n' >"$present"
+expect "a marker naming another log does not silence this session" \
 	"$(tool "$repo" PreToolUse night-session AskUserQuestion)" "$decision"
 rm -f "$present"
-prompt "$repo" day-session 'hello' >/dev/null
-expect "another session's prompt marks nobody present" "$([ -e "$present" ] && echo present)" ""
+
+git -C "$repo" worktree add -q "$repo.p" 2>/dev/null
+mkdir -p "$repo.p/.nightshift"
+printf 'night-session LOG-2026-10-17.md\n' >"$repo.p/.nightshift/.present"
+prompt "$repo" night-session '/nightshift' >/dev/null
+expect "/nightshift ends the pause in every worktree" \
+	"$([ -e "$repo.p/.nightshift/.present" ] && echo present)" ""
+git -C "$repo" worktree remove --force "$repo.p"
+
+prompt "$repo" night-session '/nightshift off' >/dev/null
+write_log LOG-2026-10-17.md "complete" night-session
+prompt "$repo" night-session '/nightshift' >/dev/null
+expect "/nightshift ends the pause while no night runs" "$(marked)" ""
+write_log LOG-2026-10-18.md "in progress" night-session
+expect "Stop is blocked in a new night after a paused one" "$(stop "$repo" night-session)" "$block"
+printf 'night-session LOG-2026-10-17.md\n' >"$present"
+progress LOG-2026-10-18.md
+expect "a marker from the last night does not silence a new night" \
+	"$(stop "$repo" night-session)" "$block"
+rm -f "$present" "$repo/.nightshift/LOG-2026-10-18.md"
+write_log LOG-2026-10-17.md "in progress" night-session
 
 outside=$(mktemp -d)
 printf -- '- 03:00 task 3 started\n' >>"$repo/.nightshift/LOG-2026-10-17.md"

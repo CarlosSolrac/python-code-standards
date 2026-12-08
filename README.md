@@ -277,8 +277,9 @@ ending in one PR per task, merged when its checks and reviews are clean. See [ni
   and its subagents while the night runs, so the call ends as a blocker for the morning.
   It also turns questions and plan-mode entry into logged decisions, and keeps the session
   from stopping while the night is in progress. Other sessions, even in the same repository, keep their prompts.
-  Typing into the nightshift session marks you present and the hook steps aside until you
-  type `/nightshift` again; the watchdog's own prompt does not count.
+  Type `/nightshift off` in the nightshift session to pause it and talk to it: the hook
+  steps aside for that session until you type `/nightshift` again. Any other prompt changes
+  nothing.
 - **What it may do alone.** Create task branches and worktrees, commit, push those branches,
   open PRs, merge a PR once its gates are clean, delete the merged branches, change CI
   workflows (a PR that changes `.github/workflows/` stays open for you, never merged

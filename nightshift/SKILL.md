@@ -2,7 +2,7 @@
 name: nightshift
 description: Work unattended through the current project's TODO and plan files overnight, one task per branch and PR, merged when its checks and reviews are clean, keeping a work log of every decision (options, pros and cons, why one was chosen) and every blocker. Started only by the user typing /nightshift.
 disable-model-invocation: true
-argument-hint: "[adversarial=once|thorough]"
+argument-hint: "[adversarial=once|thorough | off]"
 ---
 
 # Nightshift
@@ -68,6 +68,8 @@ from stopping while the log is `in progress`. That denial is a decision, not a b
 
 ## Start of every wake-up
 
+If the user typed `/nightshift off`, follow *Pausing for the user* and do nothing below.
+
 1. Find tonight's log: the newest `.nightshift/LOG-*.md` in the repository root whose
    `Status:` is `in progress` or `waiting for Codex`. If there is one, resume from it, with
    the settings recorded under `## Setup` (the watchdog passes none). If you were started by
@@ -115,6 +117,7 @@ Check once and record the results under `## Setup` in the log.
 - Settings, from the arguments typed after `/nightshift`. There is one:
   `adversarial=once` (the default) or `adversarial=thorough`; see *Codex reviews*. Record
   the value in effect, and any argument you did not recognise, which is otherwise ignored.
+  `off` is not a setting: it pauses the night (*Pausing for the user*).
 - Session: write `Session: ${CLAUDE_SESSION_ID}` into the log header (see *Log format*).
 - Unattended permissions: check that `~/.claude/settings.json` runs
   `nightshift/hooks/deny-unattended.sh` for `PermissionRequest`, for `Notification` with
@@ -449,11 +452,19 @@ and is `in progress` or `waiting for Codex`, in this session and its subagents:
 - `Stop`: blocks the main session from ending its turn while the log is `in progress`. It
   lets the stop through when the log has not changed since its last block, so a stuck
   session can still stop and the watchdog takes over.
-- `UserPromptSubmit`: typing into the session marks you present, and the hook steps aside
-  (your prompts, questions and stops come through; prompts shown are still logged) until you
-  type `/nightshift` again. The watchdog's prompt does not count.
+- `UserPromptSubmit`: `/nightshift off` pauses the night for this session, and the hook
+  steps aside (your prompts, questions and stops come through; prompts shown are still
+  logged) until you type `/nightshift` again. Any other prompt, the watchdog's included,
+  changes nothing.
 
 Other sessions keep their prompts. The session must stay open: the watchdog lives in it and
 dies with it. In the morning, open `.nightshift/LOG-<date>.md` and read **Morning summary**
-and **Needs you** first, then close the nightshift session and start a fresh one. Typing into it marks you
-present, so the hook steps aside for that session, but its context is still the night's.
+and **Needs you** first, then close the nightshift session and start a fresh one. Typing
+into it does nothing special: the hook still answers for the night until you type
+`/nightshift off`, and its context is still the night's.
+
+### Pausing for the user
+
+`/nightshift off` makes the hook step aside for this session, so the user can talk to it.
+Reply in one line that nightshift is paused for this session; do no night work and change
+nothing else. Typing `/nightshift` again resumes the night.

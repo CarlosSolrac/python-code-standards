@@ -9,10 +9,13 @@
 # of the repository. Subagents carry their parent's session id, so they are covered.
 # Every other session gets no output, so its prompts appear as usual.
 #
-# UserPromptSubmit: the user typed into the night's session, so they are present: write the
-# session id to .nightshift/.present beside the log. A prompt starting with /nightshift removes
-# it; the watchdog's prompt (`Nightshift watchdog:`) leaves it as is. No output. While it names
-# this session, every event below except Notification gets no output.
+# UserPromptSubmit, no output: `/nightshift off` in a running night pauses it for the user:
+# write `<session id> <log file name>` to .nightshift/.present beside the log. Any other
+# prompt starting with /nightshift resumes: remove every .present this session wrote, in every
+# .nightshift directory searched below, whether or not a night runs yet. Every other prompt,
+# the watchdog's included, changes nothing. While .present names this session and the chosen
+# log, every event below except Notification gets no output; a marker from an earlier night's
+# log never silences a new one.
 #
 # AskUserQuestion and EnterPlanMode (PreToolUse or PermissionRequest): deny the call and have
 # the session write a decision entry in the log instead, then act on it.
@@ -36,33 +39,43 @@ tool=$(printf '%s' "$input" | grep -o '"tool_name" *: *"[^"]*"' | head -1 | sed 
 top=$(git rev-parse --show-toplevel 2>/dev/null) ||
 	top=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel 2>/dev/null) || exit 0
 worktrees=$(git -C "$top" worktree list --porcelain)
-logs=("$top"/.nightshift/LOG-*.md)
+dirs=("$top"/.nightshift)
 if started=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel 2>/dev/null); then
-	logs+=("$started"/.nightshift/LOG-*.md)
+	dirs+=("$started"/.nightshift)
 fi
 while IFS= read -r line; do
-	[[ $line == "worktree "* ]] && logs+=("${line#worktree }"/.nightshift/LOG-*.md)
+	[[ $line == "worktree "* ]] && dirs+=("${line#worktree }"/.nightshift)
 done <<<"$worktrees"
 log=""
-for f in "${logs[@]}"; do
-	[ -f "$f" ] || continue
-	grep -qE '^Status: (in progress|waiting for Codex)$' "$f" || continue
-	grep -qxF "Session: $session" "$f" || continue
-	[ -n "$log" ] && [[ ${f##*/} < ${log##*/} ]] || log=$f # keep the newest by file name
+for dir in "${dirs[@]}"; do
+	for f in "$dir"/LOG-*.md; do
+		[ -f "$f" ] || continue
+		grep -qE '^Status: (in progress|waiting for Codex)$' "$f" || continue
+		grep -qxF "Session: $session" "$f" || continue
+		[ -n "$log" ] && [[ ${f##*/} < ${log##*/} ]] || log=$f # keep the newest by file name
+	done
 done
-[ -n "$log" ] || exit 0
 
-present=${log%/*}/.present
+# Before the running-night check: the first /nightshift of a new night has no running log yet.
+lead='"prompt" *: *"([[:space:]]|\\[nrt])*/nightshift'
 if [ "$event" = UserPromptSubmit ]; then
-	if printf '%s' "$input" | grep -qE '"prompt" *: *"([[:space:]]|\\[nrt])*/nightshift'; then
-		rm -f "$present"
-	elif ! printf '%s' "$input" | grep -qE '"prompt" *: *"([[:space:]]|\\[nrt])*Nightshift watchdog:'; then
-		printf '%s\n' "$session" >"$present"
+	if printf '%s' "$input" | grep -qE "$lead"'([[:space:]]|\\[nrt])+off([[:space:]]|\\[nrt]|")'; then
+		[ -n "$log" ] && printf '%s %s\n' "$session" "${log##*/}" >"${log%/*}/.present"
+	elif printf '%s' "$input" | grep -qE "$lead"; then
+		for dir in "${dirs[@]}"; do
+			owner=""
+			[ -f "$dir/.present" ] && read -r owner _ <"$dir/.present"
+			[ "$owner" = "$session" ] && rm -f "$dir/.present"
+		done
 	fi
 	exit 0
 fi
-# The user is present in this session: step aside, but keep logging shown prompts.
-if [ "$event" != Notification ] && [ -f "$present" ] && grep -qxF "$session" "$present"; then
+[ -n "$log" ] || exit 0
+
+# The user paused this night with /nightshift off: step aside, but keep logging shown prompts.
+present=${log%/*}/.present
+if [ "$event" != Notification ] && [ -f "$present" ] &&
+	[ "$(cat "$present")" = "$session ${log##*/}" ]; then
 	exit 0
 fi
 
