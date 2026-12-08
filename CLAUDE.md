@@ -14,7 +14,18 @@ Other agents' instruction files (`AGENTS.md`, `.github/copilot-instructions.md`)
   In an unattended session (a running nightshift) nobody answers: log a decision instead —
   the issue with one or more examples, the options, pros and cons of each with examples
   where they help, the choice, why, and how to reverse it — then act on it and continue.
+- Scope is the files I name: "remove X from SKILL.md" leaves README.md alone unless I say
+  "everywhere". The rules here still reach past it: docstrings and specs the change
+  invalidates, and mirrored copies a test pins.
 - A simpler approach exists: say so.
+- Check before you claim. A question about Claude Code, Codex or Copilot settings,
+  commands, hooks or models: read the official docs or the tool's `--help` first, cite it,
+  and say the claim is unverified when you could not. Before you say code, a branch or a
+  feature does not exist, run `git fetch --all --prune`, then search every branch
+  (`git branch -a`,
+  `git grep "<text>" $(git for-each-ref --format='%(refname)' refs/heads refs/remotes)`).
+  Before you commit a model ID or a CLI option value, run the tool with it once, or say it
+  is unverified.
 - Write the success check first: a test, a command, or an observable output.
 - Design from the domain outward, per the `design-spec` skill, down to each unit: domain
   states are types, functions map one state to the next, and every function owns a
@@ -38,6 +49,12 @@ Other agents' instruction files (`AGENTS.md`, `.github/copilot-instructions.md`)
 - Remove only what your change orphaned. Leave pre-existing dead code; mention it.
 - Update every comment or docstring that describes code you changed.
 - Never replace a whole function or file to make a local edit.
+- Text holding Windows paths (backslashes): edit it with Edit, never sed or shell
+  substitution. In Python, build paths with `pathlib`.
+- After editing a `SKILL.md`, parse its YAML frontmatter again, for example with
+  `uv run --no-project --with pyyaml python -c "..."` (overnight, only where the project
+  declares PyYAML). A description that starts with a quote or bracket, or holds `: ` or
+  ` #`, goes in double quotes with each inner `"` escaped.
 - Bug or dead code outside scope: report it, do not fix it.
 
 ## Existing style or config clashes with the standards
@@ -86,6 +103,10 @@ directory changes whenever the plugin upgrades:
    - Design tradeoffs come to me with a recommendation; do not settle them alone.
    - Add a regression test for each fix, and update any contract, docstring or spec the fix
      invalidates in the same change.
+   - At most three fix-and-review rounds per change. Reproduced findings still open after
+     the third come to me as a table (finding, your recommendation), with the change left
+     uncommitted. A running nightshift follows its own limits (*Codex reviews* in its
+     skill).
 6. **Re-verify and ship.** Re-run the gates, then follow *Branch, PR, merge*.
 
 ## Branch, PR, merge
@@ -102,7 +123,11 @@ rules above still apply.
 2. Implement, run the gates, run the Codex review cycle above.
 3. Commit with a message file: `git commit -F <file>` (never `-m` with quoted or multi-line
    text on Windows).
-4. `git push -u origin <branch>`, then `gh pr create --base <default> --fill-first`.
+4. `git push -u origin <branch>`, then `gh pr create --base <default> --fill-first`. Push as
+   `git -c credential.interactive=never push ...`, so a missing credential fails at once
+   instead of opening a Git Credential Manager window. If it fails for that reason, ask me
+   to run `gh auth setup-git`; it changes the global git config, so a running nightshift
+   logs it as a blocker instead.
 5. `gh pr checks --watch`. If it reports "no checks reported", wait a minute and run it once
    more; if the repository has no workflow triggered by `pull_request`, CI counts as clean.
    Merge only when all are clean: local gates, CI on the PR, the Codex review with no
@@ -129,7 +154,8 @@ but their PR stays open for me (step 5).
 ## Reporting
 
 Files changed. Commands run, with pass/fail. The PR link and whether it merged. Anything
-unrun or unresolved.
+unrun or unresolved. Define every name, prefix or abbreviation you introduce the first time
+you use it.
 
 <!-- python-code-standards:models -->
 ## Models
