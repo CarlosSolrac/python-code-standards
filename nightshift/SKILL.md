@@ -235,12 +235,15 @@ The task subagent works through these:
    body lists what changed, how it was verified, and the decision and blocker entries for
    this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is green,
    the whole-branch and adversarial Codex reviews have no reproduced findings left, and the
-   PR changes nothing under `.github/workflows/`, run
+   PR changes nothing under `.github/workflows/`, and its base is the default branch, run
    `gh pr merge --merge --delete-branch`, then `git fetch --prune` and base the next task on
    `origin/<default>`; never switch or pull in the user's own checkout. Delete the local
    branch once its worktree is removed, and mark the task `done` with the PR link and
    `merged`. Otherwise leave the PR open, mark the task `done — not merged`, and list why
-   under *Needs you*. A task with reviews pending (*When Codex is unavailable*) is not
+   under *Needs you*. A stacked PR, whose base is another nightshift branch, is never merged:
+   merging it would land in that branch, not the default one. It stays open, marked `done —
+   not merged (stacked on #<base PR>)`, for the user to retarget once its base merges; a task
+   that depends on it stacks on it in turn (step 1). A task with reviews pending (*When Codex is unavailable*) is not
    merged until they pass; its catch-up merges it. Remove the worktree once the branch is
    pushed; keep it if the push failed so nothing is lost, or while its reviews are
    pending. Before removing any worktree, stop its Codex service:
