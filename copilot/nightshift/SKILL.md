@@ -60,6 +60,14 @@ or command under *Needs you*. Never install a package outside the project's decl
 dependencies to make a check pass; a check that passes only in your own environment has
 not passed.
 
+### Never wait for an answer
+
+The session and its task subagents never ask the user and never end a turn or a report with
+a question. Each would-be question is a decision entry (*Decisions*); then act on it. The
+hook (*Keeping the night going*) enforces this: it denies `ask_user` with a message saying
+so, and blocks the main session from stopping while the log is `in progress` or
+`waiting for reviews`. That denial is a decision, not a blocker.
+
 ## Host facts
 
 - **Session id.** This session's id is the last folder name of the session folder shown in
@@ -131,6 +139,10 @@ it, and neither needs anything scheduled from inside the session:
   ends the turn anyway after eight consecutive blocks, so never end a turn on purpose while
   work remains.
 
+The same hook's `preToolUse` entry, with matcher `ask_user`, denies every `ask_user` call of
+the session and its subagents while the log names this session and is `in progress` or
+`waiting for reviews` (*Never wait for an answer*).
+
 Once the log says `complete`, the hook stays silent and the session stops normally.
 
 ### Preflight
@@ -142,9 +154,9 @@ Check once and record the results under `## Setup` in the log.
   value in effect, and any argument you did not recognise, which is otherwise ignored.
 - Session: write `Session: <session-id>` into the log header (see *Log format*).
 - Hook: check that `~/.copilot/hooks/nightshift.json` (or `$COPILOT_HOME/hooks/`) exists and
-  runs `nightshift-hook.ps1` for `agentStop` and for `notification` with matcher
-  `permission_prompt`. If it does not, an early stop ends the night: log it under
-  *Needs you* and continue.
+  runs `nightshift-hook.ps1` for `agentStop`, for `notification` with matcher
+  `permission_prompt`, and for `preToolUse` with matcher `ask_user`. If it does not, an
+  early stop ends the night: log it under *Needs you* and continue.
 - Models: read them (*Host facts*) and record the coding and review model ids in effect.
 - Repository root (`git rev-parse --show-toplevel`) and default branch. Not a git
   repository: write the log, mark it `complete` with `Finished:` set and a blocker explaining
@@ -463,7 +475,9 @@ for example `copilot --autopilot --allow-all --max-autopilot-continues 200`, and
 against every defect a six-model deep review finds. Start it with those flags rather than
 `/allow-all` and `/autopilot` in an open session: the continuation limit is set only at
 startup and defaults to five. Autopilot denies anything that would still prompt, so a tool
-prompt cannot stall the night; the denied call ends as a blocker (*Blockers*). MCP input
+prompt cannot stall the night; the denied call ends as a blocker (*Blockers*). The hook's
+`preToolUse` entry denies `ask_user`, so a question cannot stall it either: it becomes a
+decision (*Never wait for an answer*). MCP input
 and consent requests still wait for an answer (*Host facts*). The session must stay
 open and the machine awake: the night lives in it. In the morning, open
 `.nightshift/LOG-<date>.md` and read **Morning summary** and **Needs you** first, then close

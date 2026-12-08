@@ -10,6 +10,15 @@
         "timeoutSec": 15
       }
     ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "ask_user",
+        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$(if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { \"$env:USERPROFILE\\.copilot\" })\\skills\\nightshift\\hooks\\nightshift-hook.ps1\" -Event preToolUse",
+        "bash": "pwsh -NoProfile -File \"${COPILOT_HOME:-$HOME/.copilot}/skills/nightshift/hooks/nightshift-hook.ps1\" -Event preToolUse",
+        "timeoutSec": 15
+      }
+    ],
     "agentStop": [
       {
         "type": "command",
