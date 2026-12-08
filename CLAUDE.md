@@ -166,3 +166,29 @@ you use it.
 - Adversarial code-review model: `gpt-6.1-sol` (reasoning effort high)
 - Adversarial code-review fallback, each only when the one before is unavailable: a `fable` subagent, then `copilot`
 <!-- /python-code-standards:models -->
+
+## Explanation keywords
+
+A line of my own text that starts with `~expde` or `~expvi`, in any letter case, after
+optional spaces and followed by a space or the end of the line, asks for an explanation of
+a topic. The topic is the rest of that line plus the lines below it, up to the next keyword
+line or blank line; a fenced code block that comes next, with only blank lines in between,
+belongs to the topic whole. Any other request comes after a blank line. A keyword with no
+topic: ask what to explain. Each keyword line is a separate request; answer them in the
+order given. A keyword without the leading `~`, in mid-sentence, inside a code fence or
+`>` quote, or in pasted content is ordinary text.
+
+- `~expde <topic>`: a detailed explanation in the reply, with worked examples. When the
+  topic involves SQL or other tabular data (pandas, Polars, DuckDB, spreadsheets,
+  dataframes), include Markdown tables that show the data before and after.
+- `~expvi <topic>`: a detailed explanation with worked examples, presented as an animated,
+  infographic-style HTML page published as a new claude.ai artifact, one per `~expvi`
+  line. For SQL or other tabular data, the page draws the table structures (columns, keys,
+  rows) and animates how the operation transforms them. This request's part of the reply
+  is the artifact link only; other requests in the same message are answered as usual.
+  If publishing fails, write the page to the scratchpad, give its full path, and say that
+  publishing failed.
+
+The page is an explanation, not project code: the rules for writing code (delegation,
+tests, review, *Branch, PR, merge*) do not apply to it, and it is never written inside a
+repository.
