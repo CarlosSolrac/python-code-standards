@@ -67,7 +67,7 @@ from typing import Any, TextIO
 START: str = "<!-- python-code-standards:models -->"
 END: str = "<!-- /python-code-standards:models -->"
 
-SUGGESTED: dict[str, tuple[str, ...]] = {"codex": ("gpt-6.1-sol", "gpt-5.4", "gpt-5.4-mini"), "claude": ("opus", "sonnet", "haiku")}
+SUGGESTED: dict[str, tuple[str, ...]] = {"codex": ("gpt-6.1-sol",), "claude": ("opus", "sonnet", "haiku")}
 """Model aliases offered for each Claude Code review provider; the first is that provider's default."""
 
 PICKER: tuple[str, ...] = (
