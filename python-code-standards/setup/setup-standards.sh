@@ -196,7 +196,7 @@ dependencies = []
 dev = [
     "complexipy>=9.0.0,<10",           # cognitive complexity cap, see [tool.complexipy]
     "deptry>=0.25,<0.26",         # unused, missing, and transitive dependencies
-    "diff-cover>=11.0.2,<12",        # CI: 100% coverage of changed lines
+    "diff-cover>=11.0.3,<12",        # CI: 100% coverage of changed lines
     "mutmut>=3.8.1,<4; sys_platform != 'win32'",  # needs os.fork; on Windows run it through WSL
     "mypy>=2.4.1,<3",
     "pip-audit>=2.10.1,<3",         # CI: dependencies with known vulnerabilities
