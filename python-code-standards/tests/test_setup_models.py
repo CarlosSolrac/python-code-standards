@@ -76,7 +76,7 @@ def test_stored_choices_read_back_what_render_block_wrote() -> None:
 
 
 def test_defaults_are_sonnet_coordinating_and_opus_coding() -> None:
-    assert ModelChoices(coordinator="sonnet", coding="opus", reviewer_provider="codex", reviewer_model="gpt-5.4") == DEFAULTS
+    assert ModelChoices(coordinator="sonnet", coding="opus", reviewer_provider="codex", reviewer_model="gpt-6.1-sol") == DEFAULTS
 
 
 def test_stored_choices_are_none_without_a_block() -> None:
@@ -356,6 +356,9 @@ OLD_COPILOT_BLOCK: str = """<!-- python-code-standards:models -->
 COPILOT_BLOCK: str = OLD_COPILOT_BLOCK.replace("\n<!-- /", f"\n\n{COPILOT_GUARD}\n<!-- /")
 """Copilot's defaults as setup writes them now, the coder guard last."""
 
+CLAUDE_FALLBACK: str = "- Adversarial code-review fallback, each only when the one before is unavailable: a `fable` subagent, then `copilot`"
+"""Claude Code's fixed review fallback line, rendered after the reviewer-model line."""
+
 CHECKLIST: tuple[str, ...] = (
     "VS Code agent mode: open a session, ask which models it was told to use, confirm each hook fires.",
     "Copilot CLI: open a session, ask which models it was told to use, confirm each hook fires.",
@@ -380,6 +383,21 @@ def test_copilot_block_holds_roles_and_model_names_only() -> None:
 @pytest.mark.parametrize(("host", "guard"), [(CLAUDE_CODE, CLAUDE_GUARD), (COPILOT, COPILOT_GUARD)], ids=["claude-code", "copilot"])
 def test_each_coding_host_block_ends_with_its_coder_guard(host: Host, guard: str) -> None:
     assert render_block(host.defaults, host).endswith(f"\n\n{guard}\n{END}")
+
+
+def test_the_claude_code_block_names_the_review_fallback_after_the_reviewer_model() -> None:
+    lines: list[str] = render_block(CHOSEN).splitlines()
+    assert lines[lines.index("- Adversarial code-review model: `sonnet`") + 1] == CLAUDE_FALLBACK
+
+
+def test_the_copilot_block_names_no_review_fallback() -> None:
+    assert "fallback" not in render_block(COPILOT.defaults, COPILOT)
+
+
+def test_a_claude_code_block_with_the_fallback_line_reads_back() -> None:
+    block: str = render_block(CHOSEN)
+    assert CLAUDE_FALLBACK in block
+    assert stored_choices(block) == CHOSEN
 
 
 def test_a_block_written_before_the_guard_still_reads_back() -> None:

@@ -20,7 +20,7 @@ stored one. Copilot gets no settings file: its model is picked in the picker or 
 ``--model``. Every write of every host is listed and confirmed once; ``--yes``
 assumes the confirmation, writes each host's defaults (Claude Code: coordinator
 ``sonnet``, coding ``opus``, the alias for the latest Opus, review ``codex``
-``gpt-5.4``; Copilot: ``Claude Sonnet 5.5``, ``Claude Opus 5.5``, review ``copilot``
+``gpt-6.1-sol``; Copilot: ``Claude Sonnet 5.5``, ``Claude Opus 5.5``, review ``copilot``
 ``GPT-6 Astra``), and keeps an existing block untouched. The block ends with a coder
 guard: one line telling the host not to open the other agents' instruction files.
 
@@ -67,7 +67,7 @@ from typing import Any, TextIO
 START: str = "<!-- python-code-standards:models -->"
 END: str = "<!-- /python-code-standards:models -->"
 
-SUGGESTED: dict[str, tuple[str, ...]] = {"codex": ("gpt-5.4", "gpt-5.4-mini"), "claude": ("opus", "sonnet", "haiku")}
+SUGGESTED: dict[str, tuple[str, ...]] = {"codex": ("gpt-6.1-sol", "gpt-5.4", "gpt-5.4-mini"), "claude": ("opus", "sonnet", "haiku")}
 """Model aliases offered for each Claude Code review provider; the first is that provider's default."""
 
 PICKER: tuple[str, ...] = (
@@ -138,6 +138,8 @@ class Host(Target):
     and coding questions. ``settings_model_key`` is None for a host whose settings file
     setup never writes. ``guard`` is the coder guard, the block's last line, and
     ``own_reviewer`` the provider that reviews from the host's own skills directory.
+    ``fallback`` is a fixed line naming the reviewers to use when the chosen one is
+    unavailable, listed after the choices; None for a host that names none.
     """
 
     instructions_name: str
@@ -148,6 +150,7 @@ class Host(Target):
     suggestions: Mapping[str, tuple[str, ...]]
     guard: str
     own_reviewer: str
+    fallback: str | None
 
 
 @dataclass(frozen=True)
@@ -194,6 +197,7 @@ CLAUDE_CODE: Host = Host(
     gate_note="The repository's stop gate in `.claude/settings.json` runs the checks when a Claude Code session ends.",
     guard="Other agents' instruction files (`AGENTS.md`, `.github/copilot-instructions.md`) are not for you; do not open them unless a change touches them.",
     own_reviewer="claude",
+    fallback="- Adversarial code-review fallback, each only when the one before is unavailable: a `fable` subagent, then `copilot`",
 )
 
 COPILOT: Host = Host(
@@ -220,6 +224,7 @@ COPILOT: Host = Host(
     ),
     guard="Other agents' instruction files (`CLAUDE.md`, `.claude/`, `AGENTS.md`) are not for you; do not open them unless a change touches them.",
     own_reviewer="copilot",
+    fallback=None,
 )
 
 HOSTS: tuple[Host, ...] = (CLAUDE_CODE, COPILOT)
@@ -514,8 +519,10 @@ def block_span(text: str, markers: Markers = MODELS) -> tuple[int, int] | Invali
 
 
 def render_block(choices: ModelChoices, host: Host = CLAUDE_CODE) -> str:
-    """Return the host's models block, markers included, with no trailing newline; the host's coder guard is its last line."""
+    """Return the host's models block, markers included, with no trailing newline; the host's fallback line, if any, follows the choices, and its coder guard is its last line."""
     lines: list[str] = [f"- {LABELS[field.name]}: `{getattr(choices, field.name)}`" for field in fields(choices)]
+    if host.fallback is not None:
+        lines.append(host.fallback)
     return "\n".join([START, host.heading, "", *lines, "", host.guard, END])
 
 

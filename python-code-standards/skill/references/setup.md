@@ -58,7 +58,7 @@ The host question offers the hosts already configured (their file holds a models
 | --- | --- | --- | --- |
 | Coordinator model | The main session's default; it runs the tests. | `sonnet` | `Claude Sonnet 5.5` |
 | Coding model | Agents that write code. | `opus` (the alias for the latest Opus) | `Claude Opus 5.5` |
-| Adversarial code-review provider, then its model | The adversarial code review. | `codex` (or `claude`), `gpt-5.4` | `copilot` (or `none`), `GPT-6 Astra` |
+| Adversarial code-review provider, then its model | The adversarial code review. | `codex` (or `claude`), `gpt-6.1-sol` | `copilot` (or `none`), `GPT-6 Astra` |
 
 - The answers are stored in the host's instruction file, between `<!-- python-code-standards:models -->` and `<!-- /python-code-standards:models -->`, under `## Models` (`## Models (Copilot)` for Copilot). Everything else in the file is kept byte for byte; without a block, one is appended. A missing line in a block takes that host's default.
 - On `claude-code` the coordinator is also written to `model` in `~/.claude/settings.json`, keeping its other keys. Copilot gets no model setting, because its key is unverified: pick the model in the picker or with `--model`; `picker` is an accepted answer.
