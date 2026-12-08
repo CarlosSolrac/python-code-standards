@@ -137,5 +137,5 @@ unrun or unresolved.
 - Coordinator model (main session default; runs the tests): `sonnet`
 - Coding model (agents that write code): `opus`
 - Adversarial code-review provider: `codex`
-- Adversarial code-review model: `gpt-5.4`
+- Adversarial code-review model: `gpt-6.1-sol` (reasoning effort high)
 <!-- /python-code-standards:models -->
