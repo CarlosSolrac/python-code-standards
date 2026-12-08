@@ -1,6 +1,6 @@
 ---
 name: nightshift
-description: Work unattended through the current project's TODO and plan files overnight in GitHub Copilot CLI, one task per branch and draft PR, keeping a work log of every decision (options, pros and cons, why one was chosen) and every blocker. Started only by the user typing /nightshift.
+description: Work unattended through the current project's TODO and plan files overnight in GitHub Copilot CLI, one task per branch and PR, merged when its checks and reviews are clean, keeping a work log of every decision (options, pros and cons, why one was chosen) and every blocker. Started only by the user typing /nightshift.
 disable-model-invocation: true
 argument-hint: "[adversarial=once|thorough]"
 ---
@@ -16,13 +16,13 @@ tool.
 
 The user is asleep. Nobody will answer a question until morning, so a question is never a
 reason to stop: make the call, write down why, and keep going. Never call `ask_user`. The
-morning deliverable is a set of draft PRs plus one work log the user can read in five
-minutes and act on.
+morning deliverable is a set of PRs, merged where their checks and reviews were clean, plus
+one work log the user can read in five minutes and act on.
 
 Two ideas drive everything below:
 
-1. **Everything must be undoable by closing a PR and deleting a branch.** That is what makes
-   it safe to decide alone. Work that would escape that boundary is skipped and logged.
+1. **Everything must be undoable by reverting a merge, or by closing a PR and deleting a
+   branch.** That is what makes it safe to decide alone. Work that would escape that boundary is skipped and logged.
 2. **The log is the memory.** The session can be compacted, restarted, or killed at any
    moment. Write to the log *before* acting on a decision and *after* every task changes
    state, so the next wake-up (or the user) can pick up from the file alone.
@@ -34,20 +34,25 @@ other rule from the user's instruction files and skills still applies; wherever 
 says "ask the user", "stop and ask", or "wait for approval", record a decision in the log
 instead and act.
 
-- Create a branch per task, commit, push it, and open a **draft** PR.
+- Create a branch per task, commit, push it, open a PR, and merge it once its gates are
+  clean (see *Task steps*), then delete the branch locally and on origin.
 - Delete or move files; write schema migrations — on the task branch only, each recorded
   as a decision.
+- Change CI workflows, on the task branch only, each recorded as a decision. A PR that
+  changes `.github/workflows/**` is never merged automatically: leave it open for the user,
+  mark the task `done — not merged`, and list the reason under *Needs you*.
 
 Outside the boundary — skip, log as a blocker or question, move on:
 
-- Pushing to or merging into the default branch, force-pushing, merging any PR, deleting
-  remote branches, rewriting published history.
+- Pushing directly to the default branch, force-pushing, merging a PR whose gates are not
+  all clean, deleting branches that are not this night's merged task branches, rewriting
+  published history.
 - Anything that acts on the world beyond the repository: running migrations against real
   databases, deploying, publishing packages, sending messages, spending money, changing
   repository or account settings, editing files outside the repo and its worktrees.
 - Committing secrets or credentials.
 
-Dependencies, CI, hooks, and build or tool configuration are never changed overnight:
+Dependencies, hooks, and build or tool configuration are never changed overnight:
 projects often guard them behind an approval, and nobody is awake to give it. A task that
 needs such a change chooses it as a decision, writes no code that relies on it, since that
 code could pass neither the checks nor a review, and ends `blocked`, with the exact change
@@ -180,7 +185,9 @@ the plan, the review retries and the morning summary, and does no task work itse
 Repeat until every task is `done` or `blocked`:
 
 1. Pick the first `todo` task whose dependencies are `done`. Mark it `in progress` in the log
-   with a timestamp.
+   with a timestamp. Its branch base is `origin/<default>`, fetched after its dependencies
+   merged; only when a dependency's PR did not merge does it stack on that branch (see
+   *Task steps*).
 2. Start one `task` subagent for it with `agent_type: "general-purpose"`, the coding model,
    and `mode: "sync"`, and wait for it. Sync matters: a background subagent would let the
    turn end and a watchdog wake-up start the same task a second time. Run one task at a
@@ -224,10 +231,10 @@ The task subagent works through these:
 
 1. Make a worktree so the user's own checkout is never disturbed, unless the brief names one:
    `git worktree add <repo-parent>/<repo-name>.nightshift/<task-slug> -b nightshift/<task-slug> origin/<default>`
-   (plain `<default>` when there is no remote).
-   If it depends on an unmerged nightshift branch, branch from that one instead and say in
-   the PR body that it is stacked and must be retargeted to the default branch after its
-   base merges. Set up the environment the project needs inside the worktree.
+   (plain `<default>` when there is no remote), after a `git fetch` so a dependency that
+   merged earlier tonight is included. Only if a dependency's PR did not merge, branch from
+   that nightshift branch instead and say in the PR body that it is stacked and must be
+   retargeted to the default branch after its base merges. Set up the environment the project needs inside the worktree.
 2. Do the task using the project's normal workflow — its instruction files, its skills, its
    tests, its review steps. Invoke every skill those instructions require (Python code
    follows `python-code-standards`) before starting work. Unattended work deserves more
@@ -238,10 +245,18 @@ The task subagent works through these:
 4. Hit a blocker → follow *Blockers*.
 5. Finished: all done-checks and project checks pass (apart from failures you recorded as
    pre-existing), and the whole-branch and adversarial reviews are done or logged as
-   pending (see *When the reviewer is unavailable*). Push, and open a draft PR whose body
-   lists what changed, how it was verified, and the decision and blocker entries for this
-   task, copied from the log. Mark the task `done` with the PR link. Remove the worktree
-   once the branch is pushed; keep it if the push failed so nothing is lost, or while its
+   pending (see *When the reviewer is unavailable*). Push, and open a ready (not draft) PR
+   whose body lists what changed, how it was verified, and the decision and blocker entries
+   for this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is
+   green, the whole-branch and adversarial reviews have no reproduced findings left, and the
+   PR changes nothing under `.github/workflows/`, run
+   `gh pr merge --merge --delete-branch`, then `git fetch --prune` and base the next task on
+   `origin/<default>`; never switch or pull in the user's own checkout. Delete the local
+   branch once its worktree is removed, and mark the task `done` with the PR link and
+   `merged`. Otherwise leave the PR open, mark the task `done — not merged`, and list why
+   under *Needs you*. A task with reviews pending (*When the reviewer is unavailable*) is
+   not merged until they pass; its catch-up merges it. Remove the worktree once the branch
+   is pushed; keep it if the push failed so nothing is lost, or while its
    reviews are pending.
 
 ## Reviews
@@ -312,7 +327,7 @@ every one of them run.
    none of the missed ones: they stay under *Reviews pending* and still run. Count these
    apart in the plan table (for example `2 + 3 stand-in`).
 3. **Keep working.** Commit the unit anyway and record the last commit the review model did
-   review. Finish the task as usual — push it and open its draft PR — with
+   review. Finish the task as usual — push it and open its PR, but do not merge it — with
    `Review pending` at the top of the PR body, followed by the stand-in reviews run
    meanwhile, and mark it `done — reviews pending`. Keep its worktree, because any review
    fixes will land there.
@@ -322,8 +337,8 @@ every one of them run.
    work. Commits that missed their unit review get one review of
    `git diff <last reviewed commit>...HEAD`; then the task's whole-branch review and
    adversarial review. Handle the findings as above, push the fixes to the same PR, replace
-   `Review pending` with the verdicts, mark the task `done`, remove its worktree, and remove
-   the entry from *Reviews pending*. Each task's catch-up runs in a task subagent started as
+   `Review pending` with the verdicts, merge the PR as *Task steps* step 5 does (or leave it
+   open and say why), mark the task `done`, remove its worktree, and remove the entry from *Reviews pending*. Each task's catch-up runs in a task subagent started as
    in *Work loop*, with the pending entry in its brief.
 
 A model that is not offered at all will not recover on its own, so also put it under
@@ -332,7 +347,8 @@ A model that is not offered at all will not recover on its own, so also put it u
 ## Decisions
 
 The user asked for this specifically: for every question you would have asked them, show
-what the options were, the pros and cons of **each** option, which one you chose, and why.
+the issue with one or more concrete examples, what the options were, the pros and cons of
+**each** option with examples where they help, which one you chose, and why.
 Options you rejected need their pros listed too — the user may weigh them differently, and
 they cannot do that from a bare verdict. Add how to reverse the choice, so overruling you in
 the morning is cheap.
@@ -360,7 +376,9 @@ A blocker is anything that stops the task's done-check from passing.
 
 Something that would cross the authority boundary is a blocker immediately — no attempts.
 A tool call denied because the CLI could not ask the user, or denied by a hook, is one:
-log the exact tool call as the blocker, and run no other command to get the same result.
+log the exact tool call as the blocker, and run no other command to get the same result. A
+question you would have put to the user (`ask_user`) is not a blocker: write it up as a
+decision (*Decisions*) and act on it.
 
 ## Log format
 
@@ -378,7 +396,7 @@ Host: Copilot CLI
 ## Morning summary
 <Written last. Once complete, the Close-the-session warning first, then
 `Started: <YYYY-MM-DD HH:MM ±HHMM> · Completed: <YYYY-MM-DD HH:MM ±HHMM> · Elapsed: <Xh YYm>`.
-Done: N (PR links).
+Done: N (PR links, merged or open).
 Blocked: N. Decisions worth reviewing, highest stakes first, one line each with a link to
 the entry. Anything left running or left behind, such as worktrees kept after a failed push.>
 
@@ -387,16 +405,16 @@ the entry. Anything left running or left behind, such as worktrees kept after a 
 - D4 — <one line: a decision you may want to overrule>
 
 ## Plan
-| # | Task | Source | Done-check | Status | Reviews | Branch / PR |
-|---|------|--------|------------|--------|---------|-------------|
+| # | Task | Source | Done-check | Status | Reviews | Branch / PR (merged or open) |
+|---|------|--------|------------|--------|---------|------------------------------|
 
 ## Decisions
 ### D1 — <the question, phrased as you would have asked it> (task #)
-Context: <one or two sentences>
-| Option | Pros | Cons |
-|--------|------|------|
-| A ... | ... | ... |
-| B ... | ... | ... |
+Issue: <the question, with one or more concrete examples>
+| Option | Pros | Cons | Examples |
+|--------|------|------|----------|
+| A ... | ... | ... | ... |
+| B ... | ... | ... | ... |
 **Chose:** B. **Why:** <reasoning>. **To reverse:** <how>.
 
 ## Blockers

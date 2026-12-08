@@ -15,7 +15,7 @@ where supported, but the shipped hook setup targets Claude Code; see
   system or an existing project. Loaded when a design or documentation request triggers it.
   See [Design or document a system](#design-or-document-a-system).
 - `nightshift/` — the `nightshift` skill: works through the project's TODO and plan files
-  overnight, one draft PR per task. Runs only when you type `/nightshift`. See
+  overnight, one PR per task, merged when its checks and reviews are clean. Runs only when you type `/nightshift`. See
   [Work through the backlog overnight](#work-through-the-backlog-overnight).
 - `prep-nightshift/` — the `prep-nightshift` skill: readies a repository for a nightshift
   run while you are awake. Runs only when you type `/prep-nightshift`. See
@@ -258,7 +258,7 @@ existing one; see [design-spec/skill/SKILL.md](design-spec/skill/SKILL.md).
 The `nightshift` skill, in `nightshift/`, works unattended through the current project's
 TODO and plan files overnight — `TODO.md`, `docs/plans/`, `PLAN.md`, `ROADMAP.md`, and open
 GitHub issues assigned to you — one task at a time, each on its own branch and worktree,
-ending in one draft PR per task. See [nightshift/SKILL.md](nightshift/SKILL.md).
+ending in one PR per task, merged when its checks and reviews are clean. See [nightshift/SKILL.md](nightshift/SKILL.md).
 
 - **Preparing for it.** Type `/prep-nightshift` while you are awake: it checks that the
   night can run unattended, confirms tonight's scope with you, commits the inputs the tasks
@@ -275,13 +275,19 @@ ending in one draft PR per task. See [nightshift/SKILL.md](nightshift/SKILL.md).
   unanswered prompt would stall the night. Install `nightshift/hooks/deny-unattended.sh`
   as a user hook (see [Nightshift's permission hook](docs/manual-setup.md#nightshifts-permission-hook)): it denies every prompt in the nightshift session
   and its subagents while the night runs, so the call ends as a blocker for the morning.
-  Other sessions, even in the same repository, keep their prompts.
+  It also turns questions and plan-mode entry into logged decisions, and keeps the session
+  from stopping while the night is in progress. Other sessions, even in the same repository, keep their prompts.
+  Type `/nightshift off` in the nightshift session to pause it and talk to it: the hook
+  steps aside for that session until you type `/nightshift` again. Any other prompt changes
+  nothing.
 - **What it may do alone.** Create task branches and worktrees, commit, push those branches,
-  open draft PRs, and delete or move files and write schema migrations on a task branch. Everything it does is undone by
-  closing a PR and deleting a branch. It never pushes to or merges into the default branch,
-  merges a PR, force-pushes, deploys, or acts outside the repository, and it never changes
-  dependencies, CI, hooks, or build configuration: a task that needs one ends blocked, with
-  the exact change listed for you.
+  open PRs, merge a PR once its gates are clean, delete the merged branches, change CI
+  workflows (a PR that changes `.github/workflows/` stays open for you, never merged
+  automatically), and delete or move files and write schema migrations on a task branch. Everything it does is undone by
+  reverting a merge, or by closing a PR and deleting a branch. It never pushes directly to
+  the default branch, merges a PR whose gates are not all clean, force-pushes, deploys, or
+  acts outside the repository, and it never changes dependencies, hooks, or build
+  configuration: a task that needs one ends blocked, with the exact change listed for you.
 - **Reviews.** Codex reviews every unit and every finished task, then challenges each task's
   approach in an adversarial review. This needs the Codex plugin for Claude Code; while
   Codex is unavailable the work goes on and the reviews wait, listed as pending; meanwhile

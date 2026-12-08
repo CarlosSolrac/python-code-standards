@@ -11,6 +11,9 @@ Other agents' instruction files (`AGENTS.md`, `.github/copilot-instructions.md`)
 ## Before writing code
 
 - State assumptions that change the solution. Two possible readings: ask, do not pick.
+  In an unattended session (a running nightshift) nobody answers: log a decision instead —
+  the issue with one or more examples, the options, pros and cons of each with examples
+  where they help, the choice, why, and how to reverse it — then act on it and continue.
 - A simpler approach exists: say so.
 - Write the success check first: a test, a command, or an observable output.
 - Design from the domain outward, per the `design-spec` skill, down to each unit: domain
@@ -60,7 +63,8 @@ directory changes whenever the plugin upgrades:
 
     CX=$(ls ~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs | sort -V | tail -1)
 
-1. **Implement.** Write the code and leave the *implementation* uncommitted. Intermediate
+1. **Implement.** Write the code on the task branch and leave it uncommitted until the
+   review cycle passes. Intermediate
    commits the project's own workflow requires are exempt: where TDD mandates committing a
    failing test first, still make that commit.
 2. **Gate before review.** Run the project's own narrow checks — the linters and type
@@ -82,20 +86,50 @@ directory changes whenever the plugin upgrades:
    - Design tradeoffs come to me with a recommendation; do not settle them alone.
    - Add a regression test for each fix, and update any contract, docstring or spec the fix
      invalidates in the same change.
-6. **Re-verify and present.** Re-run the gates, then show the unified diff for staging.
-   Never commit or push without asking.
+6. **Re-verify and ship.** Re-run the gates, then follow *Branch, PR, merge*.
+
+## Branch, PR, merge
+
+Any task that writes or modifies files in a git repository follows this without asking. It
+applies to the coordinating session; subagents that write code do not branch, commit, push or
+merge. "Without asking" covers these git steps only: the planning, dependency and design-spec
+rules above still apply.
+
+1. Branch from the up-to-date default branch: `git switch -c <type>/<short-slug>` (never
+   work on the default branch). If the session is already on a non-default branch made for
+   this task, stay on it. Stage only the files the task changed (`git add <paths>`), never
+   unrelated changes already in the tree.
+2. Implement, run the gates, run the Codex review cycle above.
+3. Commit with a message file: `git commit -F <file>` (never `-m` with quoted or multi-line
+   text on Windows).
+4. `git push -u origin <branch>`, then `gh pr create --base <default> --fill-first`.
+5. `gh pr checks --watch`. If it reports "no checks reported", wait a minute and run it once
+   more; if the repository has no workflow triggered by `pull_request`, CI counts as clean.
+   Merge only when all are clean: local gates, CI on the PR, the Codex review with no
+   reproduced findings left, and no design tradeoff from the review still waiting for me
+   (that one leaves the PR open, with my recommendation): `gh pr merge --merge --delete-branch`.
+   A PR that changes `.github/workflows/**` is never merged automatically: leave it open
+   for me and say so.
+6. `gh pr merge --delete-branch` already switches to the default branch, pulls, and deletes
+   the local branch. Run `git fetch --prune`, then confirm both are gone:
+   `git branch --list <branch>` and `git ls-remote --heads origin <branch>` print nothing.
+
+Anything not clean: leave the PR open, report what failed, do not merge. No `origin` or no
+working `gh`: stop after the commit and say so. CI workflow edits are allowed on the branch,
+but their PR stays open for me (step 5).
 
 ## Stop and ask before
 
 - Adding, removing, or upgrading a dependency.
 - Changing a database schema or writing a migration.
 - Deleting or moving files.
-- Editing CI, hooks, or build configuration.
-- `git commit`, `git push`, or rewriting history.
+- Editing hooks or build configuration (CI workflow files are exempt; see *Branch, PR, merge*).
+- Force-pushing, pushing directly to the default branch, or rewriting history.
 
 ## Reporting
 
-Files changed. Commands run, with pass/fail. Anything unrun or unresolved.
+Files changed. Commands run, with pass/fail. The PR link and whether it merged. Anything
+unrun or unresolved.
 
 <!-- python-code-standards:models -->
 ## Models

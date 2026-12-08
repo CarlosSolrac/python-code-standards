@@ -55,8 +55,11 @@ per check, pass or fail:
 - **Permission mode will not prompt.** With nightshift's permission hook installed, a
   prompt ends as a blocker on that task rather than stalling the night (*Running it*), but
   every blocker is work left undone. Check that `~/.claude/settings.json` runs
-  `nightshift/hooks/deny-unattended.sh` for `PermissionRequest` and for `Notification`
-  with matcher `permission_prompt`; without it one prompt stalls the night. Read
+  `nightshift/hooks/deny-unattended.sh` for `PermissionRequest`, for `Notification`
+  with matcher `permission_prompt`, for `PreToolUse` with matcher
+  `AskUserQuestion|EnterPlanMode|ExitPlanMode`, for `UserPromptSubmit`, and for `Stop`;
+  without them one prompt or
+  question stalls the night. Read
   `permissions` in `.claude/settings.json`, `.claude/settings.local.json` and
   `~/.claude/settings.json`, and ask which mode the session that will run `/nightshift`
   uses. Auto mode passes; an allowlist must cover git, gh, `node "$CX"`, the project's
@@ -131,7 +134,7 @@ Steps 4 to 6 fill in the rest of the draft.
 ### 4. Flag steps outside the authority
 
 Walk every confirmed task and plan step against nightshift's *Authority*. Flag each step
-that changes dependencies, CI, hooks (including a `hooks:` entry in a skill's
+that changes dependencies, hooks (including a `hooks:` entry in a skill's
 frontmatter), or build or tool configuration; that reaches outside the repository
 (`~/.claude` files, install links, other repositories, filing external issues, deploying,
 sending anything); or that deletes files the user would rather decide on. List each with
@@ -157,8 +160,9 @@ the task's text. The `adversarial=once|thorough` setting is typed by the user af
 In the plan file and in your reply, in order: open the log and read *Morning summary* and
 *Needs you* first, then close the nightshift session and start a fresh one (*Running it*);
 if step 1 turned the Codex stop gate off, turn it back on with
-`node "$CX" setup --enable-review-gate`; mark each draft PR ready for review and merge them in
-dependency order, retargeting any stacked PR after its base merges; then every step moved out in step 4, each with its exact
+`node "$CX" setup --enable-review-gate`; review the PRs the night merged, and merge each one
+it left open once you agree with it, in dependency order, retargeting any stacked PR after
+its base merges; then every step moved out in step 4, each with its exact
 command or change.
 
 ### 7. Commit and push after approval
