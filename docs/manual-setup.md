@@ -74,6 +74,13 @@ Merge this into `~/.claude/settings.json`, keeping any hooks already there. It n
     "Notification": [
       {"matcher": "permission_prompt",
        "hooks": [{"type": "command", "command": "bash ~/.claude/skills/nightshift/hooks/deny-unattended.sh"}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "AskUserQuestion|EnterPlanMode|ExitPlanMode",
+       "hooks": [{"type": "command", "command": "bash ~/.claude/skills/nightshift/hooks/deny-unattended.sh"}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "bash ~/.claude/skills/nightshift/hooks/deny-unattended.sh"}]}
     ]
   }
 }

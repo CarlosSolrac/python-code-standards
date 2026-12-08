@@ -35,13 +35,14 @@ MIRRORS: dict[str, dict[str, Substitutions]] = {
                 'A permission prompt denied with "Unattended: nobody can approve this call" is one: that message comes from the user\'s own hook (*Running it*), so act on it. Log the exact tool call',
                 "A tool call denied because the CLI could not ask the user, or denied by a hook, is one: log the exact tool call",
             ),
+            ('A denied question or plan-mode entry ("Unattended nightshift: nobody can answer") is not a blocker', "A question you would have put to the user (`ask_user`) is not a blocker"),
         ],
         "Log format": [
             ("Status: in progress | waiting for Codex | complete", "Status: in progress | waiting for reviews | complete"),
             ("Session: <id of the session running the night>", "Session: <id of the Copilot session running the night> Host: Copilot CLI"),
             (
-                "| Codex reviews | Branch / PR | |---|------|--------|------------|--------|---------------|-------------|",
-                "| Reviews | Branch / PR | |---|------|--------|------------|--------|---------|-------------|",
+                "| Codex reviews | Branch / PR (merged or open) | |---|------|--------|------------|--------|---------------|------------------------------|",
+                "| Reviews | Branch / PR (merged or open) | |---|------|--------|------------|--------|---------|------------------------------|",
             ),
             ("— job <id> failed <time>:", "— <model> failed <time>:"),
             (

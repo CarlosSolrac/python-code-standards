@@ -135,7 +135,7 @@ Steps 4 to 6 fill in the rest of the draft.
 ### 4. Flag steps outside the authority
 
 Walk every confirmed task and plan step against nightshift's *Authority*. Flag each step
-that changes dependencies, CI, hooks (including a `hooks:` entry in a skill's
+that changes dependencies, hooks (including a `hooks:` entry in a skill's
 frontmatter), or build or tool configuration; that reaches outside the repository
 (`~/.copilot` or `~/.claude` files, install links, other repositories, filing external
 issues, deploying, sending anything); or that deletes files the user would rather decide
@@ -161,8 +161,9 @@ six-model deep review per task and costs far more premium requests.
 
 In the plan file and in your reply, in order: open the log and read *Morning summary* and
 *Needs you* first, then close the nightshift session and start a fresh one without
-allow-all (*Running it*); mark each draft PR ready for review and merge them in dependency
-order, retargeting any stacked PR after its base merges; then every step moved out in
+allow-all (*Running it*); review the PRs the night merged, and merge each one it left open
+once you agree with it, in dependency order, retargeting any stacked PR after its base
+merges; then every step moved out in
 step 4, each with its exact command or change.
 
 ### 7. Commit and push after approval

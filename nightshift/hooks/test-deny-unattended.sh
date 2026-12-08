@@ -91,6 +91,62 @@ run "$repo" Notification day-session >/dev/null
 expect "notification ignores another session" \
 	"$(grep -c 'Permission prompt shown' "$repo/.nightshift/LOG-2026-10-17.md")" "1"
 
+tool() {  # tool <dir> <event> <session> <tool name>: print the hook's stdout
+	printf '{"session_id":"%s","hook_event_name":"%s","tool_name":"%s","cwd":"%s"}' "$3" "$2" "$4" "$1" |
+		(cd "$1" && bash "$hook")
+}
+
+stop() {  # stop <dir> <session>: print the hook's stdout for a Stop event
+	printf '{"session_id":"%s","hook_event_name":"Stop","stop_hook_active":false,"cwd":"%s"}' "$2" "$1" |
+		(cd "$1" && bash "$hook")
+}
+
+decision='Write a decision entry'
+blocker='as a blocker'
+write_log LOG-2026-10-17.md "in progress" night-session
+pre_ask=$(tool "$repo" PreToolUse night-session AskUserQuestion)
+expect "PreToolUse denies a question" "$pre_ask" '"permissionDecision":"deny"'
+expect "a denied question becomes a decision" "$pre_ask" "$decision"
+expect "a denied question is not a blocker" "$([[ $pre_ask == *"$blocker"* ]] && echo blocker)" ""
+perm_ask=$(tool "$repo" PermissionRequest night-session AskUserQuestion)
+expect "PermissionRequest denies a question" "$perm_ask" "$deny"
+expect "PermissionRequest makes a question a decision" "$perm_ask" "$decision"
+expect "PreToolUse allows leaving plan mode" \
+	"$(tool "$repo" PreToolUse night-session ExitPlanMode)" '"permissionDecision":"allow"'
+expect "PermissionRequest allows leaving plan mode" \
+	"$(tool "$repo" PermissionRequest night-session ExitPlanMode)" '"behavior":"allow"'
+pre_plan=$(tool "$repo" PreToolUse night-session EnterPlanMode)
+expect "PreToolUse keeps the night out of plan mode" "$pre_plan" '"permissionDecision":"deny"'
+expect "entering plan mode becomes a decision" "$pre_plan" "$decision"
+expect "PreToolUse passes another session entering plan mode" \
+	"$(tool "$repo" PreToolUse day-session EnterPlanMode)" ""
+expect "PermissionRequest still blocks other tools" \
+	"$(tool "$repo" PermissionRequest night-session Bash)" "$blocker"
+expect "PreToolUse passes other tools" "$(tool "$repo" PreToolUse night-session Bash)" ""
+expect "an unknown event prints nothing" "$(tool "$repo" SubagentStop night-session Bash)" ""
+expect "PreToolUse passes another session's question" \
+	"$(tool "$repo" PreToolUse day-session AskUserQuestion)" ""
+expect "PreToolUse passes another session's plan" \
+	"$(tool "$repo" PreToolUse day-session ExitPlanMode)" ""
+
+expect "Stop is blocked while the night runs" "$(stop "$repo" night-session)" '"decision":"block"'
+expect "Stop passes once nothing changed since the last block" "$(stop "$repo" night-session)" ""
+expect "an allowed stop adds a timeline line" "$(tail -1 "$repo/.nightshift/LOG-2026-10-17.md")" \
+	"stopped twice without progress"
+expect "Stop keeps passing while nothing changes" "$(stop "$repo" night-session)" ""
+printf -- '- 02:00 task 2 started\n' >>"$repo/.nightshift/LOG-2026-10-17.md"
+expect "Stop is blocked again after progress" "$(stop "$repo" night-session)" '"decision":"block"'
+expect "Stop passes another session" "$(stop "$repo" day-session)" ""
+write_log LOG-2026-10-17.md "waiting for Codex" night-session
+expect "Stop passes while waiting for Codex" "$(stop "$repo" night-session)" ""
+expect "a question is still a decision while waiting for Codex" \
+	"$(tool "$repo" PreToolUse night-session AskUserQuestion)" "$decision"
+write_log LOG-2026-10-17.md "complete" night-session
+expect "Stop passes once complete" "$(stop "$repo" night-session)" ""
+expect "PreToolUse passes a question once complete" \
+	"$(tool "$repo" PreToolUse night-session AskUserQuestion)" ""
+write_log LOG-2026-10-17.md "in progress" night-session
+
 nolog=$(mktemp -d)
 git -C "$nolog" init -q
 expect "passes a repository without a log" "$(run "$nolog" PermissionRequest night-session)" ""

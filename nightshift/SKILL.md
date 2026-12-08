@@ -1,6 +1,6 @@
 ---
 name: nightshift
-description: Work unattended through the current project's TODO and plan files overnight, one task per branch and draft PR, keeping a work log of every decision (options, pros and cons, why one was chosen) and every blocker. Started only by the user typing /nightshift.
+description: Work unattended through the current project's TODO and plan files overnight, one task per branch and PR, merged when its checks and reviews are clean, keeping a work log of every decision (options, pros and cons, why one was chosen) and every blocker. Started only by the user typing /nightshift.
 disable-model-invocation: true
 argument-hint: "[adversarial=once|thorough]"
 ---
@@ -15,12 +15,13 @@ unattended run.
 
 The user is asleep. Nobody will answer a question until morning, so a question is never a
 reason to stop: make the call, write down why, and keep going. The morning deliverable is a
-set of draft PRs plus one work log the user can read in five minutes and act on.
+set of PRs, merged where their checks and reviews were clean, plus one work log the user can
+read in five minutes and act on.
 
 Two ideas drive everything below:
 
-1. **Everything must be undoable by closing a PR and deleting a branch.** That is what makes
-   it safe to decide alone. Work that would escape that boundary is skipped and logged.
+1. **Everything must be undoable by reverting a merge, or by closing a PR and deleting a
+   branch.** That is what makes it safe to decide alone. Work that would escape that boundary is skipped and logged.
 2. **The log is the memory.** The session can be summarised, restarted, or killed at any
    moment. Write to the log *before* acting on a decision and *after* every task changes
    state, so the next wake-up (or the user) can pick up from the file alone.
@@ -31,26 +32,37 @@ Running nightshift is the user's standing request to do the following without as
 other rule from CLAUDE.md files and skills still applies; wherever one of them says "ask the
 user", "stop and ask", or "wait for approval", record a decision in the log instead and act.
 
-- Create a branch per task, commit, push it, and open a **draft** PR.
+- Create a branch per task, commit, push it, open a PR, and merge it once its gates are
+  clean (see *Task steps*), then delete the branch locally and on origin.
 - Delete or move files; write schema migrations — on the task branch only, each recorded
   as a decision.
+- Change CI workflows, on the task branch only, each recorded as a decision.
 
 Outside the boundary — skip, log as a blocker or question, move on:
 
-- Pushing to or merging into the default branch, force-pushing, merging any PR, deleting
-  remote branches, rewriting published history.
+- Pushing directly to the default branch, force-pushing, merging a PR whose gates are not
+  all clean, deleting branches that are not this night's merged task branches, rewriting
+  published history.
 - Anything that acts on the world beyond the repository: running migrations against real
   databases, deploying, publishing packages, sending messages, spending money, changing
   repository or account settings, editing files outside the repo and its worktrees.
 - Committing secrets or credentials.
 
-Dependencies, CI, hooks, and build or tool configuration are never changed overnight:
+Dependencies, hooks, and build or tool configuration are never changed overnight:
 projects often guard them behind an approval, and nobody is awake to give it. A task that
 needs such a change chooses it as a decision, writes no code that relies on it, since that
 code could pass neither the checks nor a review, and ends `blocked`, with the exact change
 or command under *Needs you*. Never install a package outside the project's declared
 dependencies to make a check pass; a check that passes only in your own environment has
 not passed.
+
+### Never wait for an answer
+
+The session and its task subagents never ask the user, never enter plan mode, and never end
+a turn or a report with a question. Each would-be question is a decision entry
+(*Decisions*); then act on it. The hook (*Running it*) enforces this: it denies
+`AskUserQuestion` and `EnterPlanMode` with a message saying so, and blocks the main session
+from stopping while the log is `in progress`. That denial is a decision, not a blocker.
 
 ## Start of every wake-up
 
@@ -88,7 +100,10 @@ and `prompt: "Nightshift watchdog: read ${CLAUDE_SKILL_DIR}/SKILL.md and continu
 night from its Start of every wake-up."` The prompt cannot be `/nightshift`: a scheduled
 fire delivers a skill that only the user may start as plain text instead of running it.
 The job fires only while the session is idle, so it never interrupts work in progress; it
-only restarts a session that stopped early. Record the job id under `## Setup`. On resume,
+only restarts a session that stopped early. It is the backstop: the Stop hook (*Running it*)
+keeps the turn going, and the watchdog restarts a session that stopped anyway. That still
+happens, because the hook lets a stop through when the log has not changed since its last
+block, and Claude Code ends a turn after eight blocks in a row. Record the job id under `## Setup`. On resume,
 check `CronList` before creating another, so there is only ever one.
 
 ### Preflight
@@ -100,9 +115,11 @@ Check once and record the results under `## Setup` in the log.
   the value in effect, and any argument you did not recognise, which is otherwise ignored.
 - Session: write `Session: ${CLAUDE_SESSION_ID}` into the log header (see *Log format*).
 - Unattended permissions: check that `~/.claude/settings.json` runs
-  `nightshift/hooks/deny-unattended.sh` for `PermissionRequest` and for `Notification` with
-  matcher `permission_prompt` (see *Running it*). If it does not, the first permission
-  prompt stalls the night: log it under *Needs you* and continue.
+  `nightshift/hooks/deny-unattended.sh` for `PermissionRequest`, for `Notification` with
+  matcher `permission_prompt`, for `PreToolUse` with matcher
+  `AskUserQuestion|EnterPlanMode|ExitPlanMode`, and for `Stop` (see *Running it*). If it
+  does not, the first permission prompt or question stalls the night: log it under *Needs
+  you* and continue.
 - Repository root (`git rev-parse --show-toplevel`) and default branch. Not a git
   repository: write the log, mark it `complete` with `Finished:` set and a blocker explaining
   that nightshift needs git to keep work reversible, write the *Morning summary* with its
@@ -144,7 +161,9 @@ the plan, the watchdog and the morning summary, and does no task work itself.
 Repeat until every task is `done` or `blocked`:
 
 1. Pick the first `todo` task whose dependencies are `done`. Mark it `in progress` in the log
-   with a timestamp.
+   with a timestamp. Its branch base is `origin/<default>`, fetched after its dependencies
+   merged; only when a dependency's PR did not merge does it stack on that branch (see
+   *Task steps*).
 2. Start one general-purpose subagent for it with `model: "sonnet"` and `run_in_background: false`, and wait for
    it. Foreground matters: the watchdog fires only while the session is idle, so a
    background subagent would let the watchdog start the same task a second time. Run one
@@ -188,10 +207,10 @@ The task subagent works through these:
 
 1. Make a worktree so the user's own checkout is never disturbed, unless the brief names one:
    `git worktree add <repo-parent>/<repo-name>.nightshift/<task-slug> -b nightshift/<task-slug> origin/<default>`
-   (plain `<default>` when there is no remote).
-   If it depends on an unmerged nightshift branch, branch from that one instead and say in
-   the PR body that it is stacked and must be retargeted to the default branch after its
-   base merges. Set up the environment the project needs inside the worktree.
+   (plain `<default>` when there is no remote), after a `git fetch` so a dependency that
+   merged earlier tonight is included. Only if a dependency's PR did not merge, branch from
+   that nightshift branch instead and say in the PR body that it is stacked and must be
+   retargeted to the default branch after its base merges. Set up the environment the project needs inside the worktree.
 2. Do the task using the project's normal workflow — its CLAUDE.md, its skills, its tests,
    its review steps. Invoke every skill those instructions require (Python code follows
    `python-code-standards`) before starting work. Unattended work deserves more
@@ -202,10 +221,17 @@ The task subagent works through these:
 4. Hit a blocker → follow *Blockers*.
 5. Finished: all done-checks and project checks pass (apart from failures you recorded as
    pre-existing), and the whole-branch and adversarial Codex reviews are done or logged as
-   pending (see *When Codex is unavailable*). Push, and open a draft PR whose body lists
-   what changed, how it was verified, and the decision and blocker entries for this task,
-   copied from the log. Mark the task `done` with the PR link. Remove the worktree once the
-   branch is pushed; keep it if the push failed so nothing is lost, or while its reviews are
+   pending (see *When Codex is unavailable*). Push, and open a ready (not draft) PR whose
+   body lists what changed, how it was verified, and the decision and blocker entries for
+   this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is green
+   and the whole-branch and adversarial Codex reviews have no reproduced findings left, run
+   `gh pr merge --merge --delete-branch`, then `git fetch --prune` and base the next task on
+   `origin/<default>`; never switch or pull in the user's own checkout. Delete the local
+   branch once its worktree is removed, and mark the task `done` with the PR link and
+   `merged`. Otherwise leave the PR open, mark the task `done — not merged`, and list why
+   under *Needs you*. A task with reviews pending (*When Codex is unavailable*) is not
+   merged until they pass; its catch-up merges it. Remove the worktree once the branch is
+   pushed; keep it if the push failed so nothing is lost, or while its reviews are
    pending. Before removing any worktree, stop its Codex service:
    `echo '{"cwd":"<worktree>"}' | node "$(dirname "$CX")/session-lifecycle-hook.mjs" SessionEnd`.
    Codex starts one service per worktree and stops only the session's own at session end,
@@ -270,7 +296,7 @@ on Codex, but a failed review is postponed, not skipped: the user wants every on
    This review replaces none of Codex's: the missed one stays under *Reviews pending* and
    still runs. Count these apart in the plan table (for example `2 + 3 Claude`).
 3. **Keep working.** Commit the unit anyway and record the last commit Codex did review.
-   Finish the task as usual — push it and open its draft PR — with `Codex review pending` at
+   Finish the task as usual — push it and open its PR, but do not merge it — with `Codex review pending` at
    the top of the PR body, followed by the Claude reviews run meanwhile, and mark it
    `done — reviews pending`. Keep its worktree, because
    any review fixes will land there.
@@ -280,8 +306,9 @@ on Codex, but a failed review is postponed, not skipped: the user wants every on
    Commits that missed their unit review get one review with
    `--scope branch --base <last reviewed commit>`; then the task's whole-branch review and
    adversarial review. Handle the findings as above, push the fixes to the same PR, replace
-   `Codex review pending` with the verdicts, mark the task `done`, remove its worktree, and
-   remove the entry from *Reviews pending*. Each task's catch-up runs in a task subagent
+   `Codex review pending` with the verdicts, merge the PR as *Task steps* step 5 does (or
+   leave it open and say why), mark the task `done`, remove its worktree, and remove the
+   entry from *Reviews pending*. Each task's catch-up runs in a task subagent
    started as in *Work loop*, with the pending entry in its brief.
 
 A missing install or a failed login will not recover on its own, so also put it under
@@ -290,7 +317,8 @@ A missing install or a failed login will not recover on its own, so also put it 
 ## Decisions
 
 The user asked for this specifically: for every question you would have asked them, show
-what the options were, the pros and cons of **each** option, which one you chose, and why.
+the issue with one or more concrete examples, what the options were, the pros and cons of
+**each** option with examples where they help, which one you chose, and why.
 Options you rejected need their pros listed too — the user may weigh them differently, and
 they cannot do that from a bare verdict. Add how to reverse the choice, so overruling you in
 the morning is cheap.
@@ -319,7 +347,9 @@ A blocker is anything that stops the task's done-check from passing.
 Something that would cross the authority boundary is a blocker immediately — no attempts.
 A permission prompt denied with "Unattended: nobody can approve this call" is one: that
 message comes from the user's own hook (*Running it*), so act on it. Log the exact tool
-call as the blocker, and run no other command to get the same result.
+call as the blocker, and run no other command to get the same result. A denied question or
+plan-mode entry ("Unattended nightshift: nobody can answer") is not a blocker: write it up
+as a decision (*Decisions*) and act on it.
 
 ## Log format
 
@@ -336,7 +366,7 @@ Session: <id of the session running the night>
 ## Morning summary
 <Written last. Once complete, the Close-the-session warning first, then
 `Started: <YYYY-MM-DD HH:MM ±HHMM> · Completed: <YYYY-MM-DD HH:MM ±HHMM> · Elapsed: <Xh YYm>`.
-Done: N (PR links).
+Done: N (PR links, merged or open).
 Blocked: N. Decisions worth reviewing, highest stakes first, one line each with a link to
 the entry. Anything left running or left behind, such as worktrees kept after a failed push.>
 
@@ -345,16 +375,16 @@ the entry. Anything left running or left behind, such as worktrees kept after a 
 - D4 — <one line: a decision you may want to overrule>
 
 ## Plan
-| # | Task | Source | Done-check | Status | Codex reviews | Branch / PR |
-|---|------|--------|------------|--------|---------------|-------------|
+| # | Task | Source | Done-check | Status | Codex reviews | Branch / PR (merged or open) |
+|---|------|--------|------------|--------|---------------|------------------------------|
 
 ## Decisions
 ### D1 — <the question, phrased as you would have asked it> (task #)
-Context: <one or two sentences>
-| Option | Pros | Cons |
-|--------|------|------|
-| A ... | ... | ... |
-| B ... | ... | ... |
+Issue: <the question, with one or more concrete examples>
+| Option | Pros | Cons | Examples |
+|--------|------|------|----------|
+| A ... | ... | ... | ... |
+| B ... | ... | ... | ... |
 **Chose:** B. **Why:** <reasoning>. **To reverse:** <how>.
 
 ## Blockers
@@ -401,10 +431,21 @@ each task against every edge case Codex finds, in a session whose permission mod
 stop for prompts (for example auto mode, or an allowlist covering git, gh, the project's
 tools, and file edits). Some prompts appear in any mode, such as a hook's `ask`, and one
 unanswered prompt would stall the whole night. So `~/.claude/settings.json` runs
-`hooks/deny-unattended.sh` from this skill's folder for `PermissionRequest` and for
-`Notification` with matcher `permission_prompt` (the README shows the entry). It denies
-every prompt, in this session and its subagents, while the log names this session and is
-`in progress` or `waiting for Codex`; the denied call ends as a blocker (*Blockers*).
+`hooks/deny-unattended.sh` from this skill's folder for four events
+(`docs/manual-setup.md` shows the entry). Each acts only while the log names this session
+and is `in progress` or `waiting for Codex`, in this session and its subagents:
+
+- `PermissionRequest`: denies the prompt; the denied call ends as a blocker (*Blockers*).
+- `Notification` with matcher `permission_prompt`: a prompt was shown anyway; notes it in
+  the log's timeline, so the morning reader sees where the night may have stalled.
+- `PreToolUse` with matcher `AskUserQuestion|EnterPlanMode|ExitPlanMode`: denies a question
+  or plan-mode entry with "Unattended nightshift: nobody can answer", and the session logs a
+  decision instead (*Never wait for an answer*); lets `ExitPlanMode` through and has the
+  session record the plan it approved as a decision.
+- `Stop`: blocks the main session from ending its turn while the log is `in progress`. It
+  lets the stop through when the log has not changed since its last block, so a stuck
+  session can still stop and the watchdog takes over.
+
 Other sessions keep their prompts. The session must stay open: the watchdog lives in it and
 dies with it. In the morning, open `.nightshift/LOG-<date>.md` and read **Morning summary**
 and **Needs you** first, then close the nightshift session and start a fresh one: until the
