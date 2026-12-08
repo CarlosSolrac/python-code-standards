@@ -36,7 +36,9 @@ user", "stop and ask", or "wait for approval", record a decision in the log inst
   clean (see *Task steps*), then delete the branch locally and on origin.
 - Delete or move files; write schema migrations — on the task branch only, each recorded
   as a decision.
-- Change CI workflows, on the task branch only, each recorded as a decision.
+- Change CI workflows, on the task branch only, each recorded as a decision. A PR that
+  changes `.github/workflows/**` is never merged automatically: leave it open for the user,
+  mark the task `done — not merged`, and list the reason under *Needs you*.
 
 Outside the boundary — skip, log as a blocker or question, move on:
 
@@ -117,7 +119,8 @@ Check once and record the results under `## Setup` in the log.
 - Unattended permissions: check that `~/.claude/settings.json` runs
   `nightshift/hooks/deny-unattended.sh` for `PermissionRequest`, for `Notification` with
   matcher `permission_prompt`, for `PreToolUse` with matcher
-  `AskUserQuestion|EnterPlanMode|ExitPlanMode`, and for `Stop` (see *Running it*). If it
+  `AskUserQuestion|EnterPlanMode|ExitPlanMode`, for `UserPromptSubmit`, and for `Stop` (see
+  *Running it*). If it
   does not, the first permission prompt or question stalls the night: log it under *Needs
   you* and continue.
 - Repository root (`git rev-parse --show-toplevel`) and default branch. Not a git
@@ -223,8 +226,9 @@ The task subagent works through these:
    pre-existing), and the whole-branch and adversarial Codex reviews are done or logged as
    pending (see *When Codex is unavailable*). Push, and open a ready (not draft) PR whose
    body lists what changed, how it was verified, and the decision and blocker entries for
-   this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is green
-   and the whole-branch and adversarial Codex reviews have no reproduced findings left, run
+   this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is green,
+   the whole-branch and adversarial Codex reviews have no reproduced findings left, and the
+   PR changes nothing under `.github/workflows/`, run
    `gh pr merge --merge --delete-branch`, then `git fetch --prune` and base the next task on
    `origin/<default>`; never switch or pull in the user's own checkout. Delete the local
    branch once its worktree is removed, and mark the task `done` with the PR link and
@@ -431,7 +435,7 @@ each task against every edge case Codex finds, in a session whose permission mod
 stop for prompts (for example auto mode, or an allowlist covering git, gh, the project's
 tools, and file edits). Some prompts appear in any mode, such as a hook's `ask`, and one
 unanswered prompt would stall the whole night. So `~/.claude/settings.json` runs
-`hooks/deny-unattended.sh` from this skill's folder for four events
+`hooks/deny-unattended.sh` from this skill's folder for five events
 (`docs/manual-setup.md` shows the entry). Each acts only while the log names this session
 and is `in progress` or `waiting for Codex`, in this session and its subagents:
 
@@ -445,8 +449,11 @@ and is `in progress` or `waiting for Codex`, in this session and its subagents:
 - `Stop`: blocks the main session from ending its turn while the log is `in progress`. It
   lets the stop through when the log has not changed since its last block, so a stuck
   session can still stop and the watchdog takes over.
+- `UserPromptSubmit`: typing into the session marks you present, and the hook steps aside
+  (your prompts, questions and stops come through; prompts shown are still logged) until you
+  type `/nightshift` again. The watchdog's prompt does not count.
 
 Other sessions keep their prompts. The session must stay open: the watchdog lives in it and
 dies with it. In the morning, open `.nightshift/LOG-<date>.md` and read **Morning summary**
-and **Needs you** first, then close the nightshift session and start a fresh one: until the
-log is `complete` it still denies every prompt.
+and **Needs you** first, then close the nightshift session and start a fresh one. Typing into it marks you
+present, so the hook steps aside for that session, but its context is still the night's.

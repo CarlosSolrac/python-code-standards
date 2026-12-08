@@ -57,7 +57,8 @@ per check, pass or fail:
   every blocker is work left undone. Check that `~/.claude/settings.json` runs
   `nightshift/hooks/deny-unattended.sh` for `PermissionRequest`, for `Notification`
   with matcher `permission_prompt`, for `PreToolUse` with matcher
-  `AskUserQuestion|EnterPlanMode|ExitPlanMode`, and for `Stop`; without them one prompt or
+  `AskUserQuestion|EnterPlanMode|ExitPlanMode`, for `UserPromptSubmit`, and for `Stop`;
+  without them one prompt or
   question stalls the night. Read
   `permissions` in `.claude/settings.json`, `.claude/settings.local.json` and
   `~/.claude/settings.json`, and ask which mode the session that will run `/nightshift`

@@ -38,7 +38,9 @@ instead and act.
   clean (see *Task steps*), then delete the branch locally and on origin.
 - Delete or move files; write schema migrations — on the task branch only, each recorded
   as a decision.
-- Change CI workflows, on the task branch only, each recorded as a decision.
+- Change CI workflows, on the task branch only, each recorded as a decision. A PR that
+  changes `.github/workflows/**` is never merged automatically: leave it open for the user,
+  mark the task `done — not merged`, and list the reason under *Needs you*.
 
 Outside the boundary — skip, log as a blocker or question, move on:
 
@@ -246,7 +248,8 @@ The task subagent works through these:
    pending (see *When the reviewer is unavailable*). Push, and open a ready (not draft) PR
    whose body lists what changed, how it was verified, and the decision and blocker entries
    for this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is
-   green and the whole-branch and adversarial reviews have no reproduced findings left, run
+   green, the whole-branch and adversarial reviews have no reproduced findings left, and the
+   PR changes nothing under `.github/workflows/`, run
    `gh pr merge --merge --delete-branch`, then `git fetch --prune` and base the next task on
    `origin/<default>`; never switch or pull in the user's own checkout. Delete the local
    branch once its worktree is removed, and mark the task `done` with the PR link and

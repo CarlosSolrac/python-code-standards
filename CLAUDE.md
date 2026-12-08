@@ -108,12 +108,15 @@ rules above still apply.
    Merge only when all are clean: local gates, CI on the PR, the Codex review with no
    reproduced findings left, and no design tradeoff from the review still waiting for me
    (that one leaves the PR open, with my recommendation): `gh pr merge --merge --delete-branch`.
+   A PR that changes `.github/workflows/**` is never merged automatically: leave it open
+   for me and say so.
 6. `gh pr merge --delete-branch` already switches to the default branch, pulls, and deletes
    the local branch. Run `git fetch --prune`, then confirm both are gone:
    `git branch --list <branch>` and `git ls-remote --heads origin <branch>` print nothing.
 
 Anything not clean: leave the PR open, report what failed, do not merge. No `origin` or no
-working `gh`: stop after the commit and say so. CI workflow edits are allowed on the branch.
+working `gh`: stop after the commit and say so. CI workflow edits are allowed on the branch,
+but their PR stays open for me (step 5).
 
 ## Stop and ask before
 

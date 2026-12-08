@@ -147,6 +147,45 @@ expect "PreToolUse passes a question once complete" \
 	"$(tool "$repo" PreToolUse night-session AskUserQuestion)" ""
 write_log LOG-2026-10-17.md "in progress" night-session
 
+prompt() {  # prompt <dir> <session> <text>: print the hook's stdout for a UserPromptSubmit event
+	printf '{"session_id":"%s","hook_event_name":"UserPromptSubmit","prompt":"%s","cwd":"%s"}' "$2" "$3" "$1" |
+		(cd "$1" && bash "$hook")
+}
+
+present=$repo/.nightshift/.present
+expect "a prompt prints nothing" "$(prompt "$repo" night-session 'fix the tests')" ""
+expect "a prompt marks the user present" "$(cat "$present" 2>/dev/null)" "night-session"
+expect "Stop passes while the user is present" "$(stop "$repo" night-session)" ""
+expect "a question passes while the user is present" \
+	"$(tool "$repo" PreToolUse night-session AskUserQuestion)" ""
+expect "a permission prompt passes while the user is present" \
+	"$(tool "$repo" PermissionRequest night-session Bash)" ""
+run "$repo" Notification night-session >/dev/null
+expect "notification still logs while the user is present" \
+	"$(tail -1 "$repo/.nightshift/LOG-2026-10-17.md")" "Permission prompt shown"
+expect "a watchdog prompt prints nothing" \
+	"$(prompt "$repo" night-session 'Nightshift watchdog: check the night')" ""
+expect "a watchdog prompt keeps the user present" "$(cat "$present" 2>/dev/null)" "night-session"
+rm -f "$present"
+prompt "$repo" night-session 'Nightshift watchdog: check the night' >/dev/null
+expect "a watchdog prompt does not mark the user present" "$([ -e "$present" ] && echo present)" ""
+prompt "$repo" night-session 'fix the tests' >/dev/null
+expect "/nightshift prints nothing" "$(prompt "$repo" night-session '  /nightshift resume')" ""
+expect "/nightshift ends the presence" "$([ -e "$present" ] && echo present)" ""
+expect "Stop is blocked again after /nightshift" "$(stop "$repo" night-session)" '"decision":"block"'
+printf 'day-session\n' >"$present"
+expect "another session's presence does not silence this session" \
+	"$(tool "$repo" PreToolUse night-session AskUserQuestion)" "$decision"
+rm -f "$present"
+prompt "$repo" day-session 'hello' >/dev/null
+expect "another session's prompt marks nobody present" "$([ -e "$present" ] && echo present)" ""
+
+outside=$(mktemp -d)
+printf -- '- 03:00 task 3 started\n' >>"$repo/.nightshift/LOG-2026-10-17.md"
+expect "Stop is blocked outside a repository via the project dir" \
+	"$(CLAUDE_PROJECT_DIR=$repo stop "$outside" night-session)" '"decision":"block"'
+rm -rf "$outside"
+
 nolog=$(mktemp -d)
 git -C "$nolog" init -q
 expect "passes a repository without a log" "$(run "$nolog" PermissionRequest night-session)" ""

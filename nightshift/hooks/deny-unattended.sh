@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Nightshift's unattended hook. Install it in ~/.claude/settings.json for PreToolUse with
 # matcher AskUserQuestion|EnterPlanMode|ExitPlanMode, for PermissionRequest (all tools), for
-# Notification with matcher permission_prompt, and for Stop. Any other event gets no output.
+# Notification with matcher permission_prompt, for UserPromptSubmit, and for Stop. Any other
+# event gets no output.
 #
 # It acts only in a session running a night: one whose id is recorded as `Session:` in a
 # .nightshift/LOG-*.md whose Status is `in progress` or `waiting for Codex`, in any worktree
 # of the repository. Subagents carry their parent's session id, so they are covered.
 # Every other session gets no output, so its prompts appear as usual.
+#
+# UserPromptSubmit: the user typed into the night's session, so they are present: write the
+# session id to .nightshift/.present beside the log. A prompt starting with /nightshift removes
+# it; the watchdog's prompt (`Nightshift watchdog:`) leaves it as is. No output. While it names
+# this session, every event below except Notification gets no output.
 #
 # AskUserQuestion and EnterPlanMode (PreToolUse or PermissionRequest): deny the call and have
 # the session write a decision entry in the log instead, then act on it.
@@ -27,8 +33,9 @@ tool=$(printf '%s' "$input" | grep -o '"tool_name" *: *"[^"]*"' | head -1 | sed 
 # worktree of this repository, while the call may come from a task worktree. Search them all,
 # this checkout's root, and the root of the folder the session started in
 # (CLAUDE_PROJECT_DIR): with a separate git directory, the list names that directory instead.
-top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-worktrees=$(git worktree list --porcelain)
+top=$(git rev-parse --show-toplevel 2>/dev/null) ||
+	top=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel 2>/dev/null) || exit 0
+worktrees=$(git -C "$top" worktree list --porcelain)
 logs=("$top"/.nightshift/LOG-*.md)
 if started=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel 2>/dev/null); then
 	logs+=("$started"/.nightshift/LOG-*.md)
@@ -44,6 +51,20 @@ for f in "${logs[@]}"; do
 	[ -n "$log" ] && [[ ${f##*/} < ${log##*/} ]] || log=$f # keep the newest by file name
 done
 [ -n "$log" ] || exit 0
+
+present=${log%/*}/.present
+if [ "$event" = UserPromptSubmit ]; then
+	if printf '%s' "$input" | grep -qE '"prompt" *: *"([[:space:]]|\\[nrt])*/nightshift'; then
+		rm -f "$present"
+	elif ! printf '%s' "$input" | grep -qE '"prompt" *: *"([[:space:]]|\\[nrt])*Nightshift watchdog:'; then
+		printf '%s\n' "$session" >"$present"
+	fi
+	exit 0
+fi
+# The user is present in this session: step aside, but keep logging shown prompts.
+if [ "$event" != Notification ] && [ -f "$present" ] && grep -qxF "$session" "$present"; then
+	exit 0
+fi
 
 decision='Unattended nightshift: nobody can answer. Do not ask and do not enter plan mode. Write a decision entry in the nightshift log: the issue, described with one or more examples; the options; the pros and cons of each, with examples where they help; your choice; why; and how to reverse it. Then act on it and continue. This is a decision, not a blocker.'
 case $event:$tool in
