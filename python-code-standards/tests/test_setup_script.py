@@ -328,7 +328,7 @@ def test_setup_models_yes_configures_copilot_alone_when_only_its_home_exists(tmp
 def test_setup_models_configures_both_hosts_after_one_confirmation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     claude: Path = run_embedded_models(tmp_path, monkeypatch, stdin="claude-code, copilot\n\n\n\n\n\n\n\n\ny\n")
     assert settings_model(claude) == "sonnet"
-    assert "`gpt-6.1-sol`" in (claude / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "`gpt-6.2-sol`" in (claude / "CLAUDE.md").read_text(encoding="utf-8")
     assert (claude.parent / ".copilot" / "copilot-instructions.md").read_text(encoding="utf-8") == COPILOT_BLOCK
 
 
