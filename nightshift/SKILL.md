@@ -298,12 +298,13 @@ see the work was reviewed, and put the adversarial verdict in the PR body.
 
 A review can fail mid-night — a usage limit, an outage, an expired login. Then run the same
 review with the next reviewer in the fallback order that the user's CLAUDE.md *Models* block
-names (today: a `fable` subagent, then `copilot`), each only when the one before is
-unavailable. A Fable review is an Agent call with `model: "fable"`; a Copilot review is
-`copilot -p "<brief>"`. Either one gets a brief naming the worktree, the command that prints
-the exact diff, the task and its done-check, and for the adversarial point the same challenge
-Codex gets; it reports findings and changes nothing. A fallback review counts as that review
-point: handle its findings as *Codex reviews* handles Codex's, name the reviewer in the
+names (today: a `fable` subagent at high effort, then `copilot`), each only when the one
+before is unavailable. A Fable review is an Agent call with `model: "fable"` and
+`effort: "high"`; a Copilot review is `copilot -p "<brief>"`. Either one gets a brief
+naming the worktree, the command that prints the exact diff, the task and its done-check,
+and for the adversarial point the same challenge Codex gets; it reports findings and
+changes nothing. A fallback review counts as that review point: handle its findings as
+*Codex reviews* handles Codex's, name the reviewer in the
 timeline, the plan table (for example `5 + adversarial, 2 by Fable`) and the PR body, and
 merge as usual. Retry Codex first at the next review point. Each review point is its own
 call, in the order *Codex reviews* gives: never fold the whole-branch and adversarial

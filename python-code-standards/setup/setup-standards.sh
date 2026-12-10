@@ -65,7 +65,7 @@
 # <!-- /python-code-standards:models -->, and the coordinator in "model" of
 # ~/.claude/settings.json. Every write is shown and confirmed first. A re-run
 # offers the stored answers as defaults; -y writes the defaults (sonnet,
-# opus, codex gpt-6.1-sol) only when no block exists, and never replaces
+# opus, codex gpt-6.2-sol) only when no block exists, and never replaces
 # an existing settings.json "model". The models step fails when CLAUDE.md holds
 # markers that are not exactly one closed block (nothing is written), or when -y
 # skips a file that is a link resolving outside the home directory (without -y,
@@ -3127,7 +3127,7 @@ stored one. Copilot gets no settings file: its model is picked in the picker or 
 ``--model``. Every write of every host is listed and confirmed once; ``--yes``
 assumes the confirmation, writes each host's defaults (Claude Code: coordinator
 ``sonnet``, coding ``opus``, the alias for the latest Opus, review ``codex``
-``gpt-6.1-sol``; Copilot: ``Claude Sonnet 5.5``, ``Claude Opus 5.5``, review ``copilot``
+``gpt-6.2-sol``; Copilot: ``Claude Sonnet 5.5``, ``Claude Opus 5.5``, review ``copilot``
 ``GPT-6 Astra``), and keeps an existing block untouched. The block ends with a coder
 guard: one line telling the host not to open the other agents' instruction files.
 
@@ -3174,7 +3174,7 @@ from typing import Any, TextIO
 START: str = "<!-- python-code-standards:models -->"
 END: str = "<!-- /python-code-standards:models -->"
 
-SUGGESTED: dict[str, tuple[str, ...]] = {"codex": ("gpt-6.1-sol",), "claude": ("opus", "sonnet", "haiku")}
+SUGGESTED: dict[str, tuple[str, ...]] = {"codex": ("gpt-6.2-sol",), "claude": ("opus", "sonnet", "haiku")}
 """Model aliases offered for each Claude Code review provider; the first is that provider's default."""
 
 PICKER: tuple[str, ...] = (
@@ -3304,7 +3304,7 @@ CLAUDE_CODE: Host = Host(
     gate_note="The repository's stop gate in `.claude/settings.json` runs the checks when a Claude Code session ends.",
     guard="Other agents' instruction files (`AGENTS.md`, `.github/copilot-instructions.md`) are not for you; do not open them unless a change touches them.",
     own_reviewer="claude",
-    fallback="- Adversarial code-review fallback, each only when the one before is unavailable: a `fable` subagent, then `copilot`",
+    fallback="- Adversarial code-review fallback, each only when the one before is unavailable: a `fable` subagent (effort high), then `copilot`",
 )
 
 COPILOT: Host = Host(
@@ -4384,7 +4384,7 @@ The host question offers the hosts already configured (their file holds a models
 | --- | --- | --- | --- |
 | Coordinator model | The main session's default; it runs the tests. | `sonnet` | `Claude Sonnet 5.5` |
 | Coding model | Agents that write code. | `opus` (the alias for the latest Opus) | `Claude Opus 5.5` |
-| Adversarial code-review provider, then its model | The adversarial code review. | `codex` (or `claude`), `gpt-6.1-sol` | `copilot` (or `none`), `GPT-6 Astra` |
+| Adversarial code-review provider, then its model | The adversarial code review. | `codex` (or `claude`), `gpt-6.2-sol` | `copilot` (or `none`), `GPT-6 Astra` |
 
 - The answers are stored in the host's instruction file, between `<!-- python-code-standards:models -->` and `<!-- /python-code-standards:models -->`, under `## Models` (`## Models (Copilot)` for Copilot). Everything else in the file is kept byte for byte; without a block, one is appended. A missing line in a block takes that host's default.
 - On `claude-code` the coordinator is also written to `model` in `~/.claude/settings.json`, keeping its other keys. Copilot gets no model setting, because its key is unverified: pick the model in the picker or with `--model`; `picker` is an accepted answer.

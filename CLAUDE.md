@@ -163,8 +163,8 @@ you use it.
 - Coordinator model (main session default; runs the tests): `sonnet`
 - Coding model (agents that write code): `opus`
 - Adversarial code-review provider: `codex`
-- Adversarial code-review model: `gpt-6.1-sol` (reasoning effort high)
-- Adversarial code-review fallback, each only when the one before is unavailable: a `fable` subagent, then `copilot`
+- Adversarial code-review model: `gpt-6.2-sol` (reasoning effort high)
+- Adversarial code-review fallback, each only when the one before is unavailable: a `fable` subagent (effort high), then `copilot`
 <!-- /python-code-standards:models -->
 
 ## Explanation keywords

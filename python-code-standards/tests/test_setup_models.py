@@ -76,11 +76,11 @@ def test_stored_choices_read_back_what_render_block_wrote() -> None:
 
 
 def test_defaults_are_sonnet_coordinating_and_opus_coding() -> None:
-    assert ModelChoices(coordinator="sonnet", coding="opus", reviewer_provider="codex", reviewer_model="gpt-6.1-sol") == DEFAULTS
+    assert ModelChoices(coordinator="sonnet", coding="opus", reviewer_provider="codex", reviewer_model="gpt-6.2-sol") == DEFAULTS
 
 
-def test_the_only_suggested_codex_model_is_gpt_6_1_sol() -> None:
-    assert setup_models.SUGGESTED["codex"] == ("gpt-6.1-sol",)
+def test_the_only_suggested_codex_model_is_gpt_6_2_sol() -> None:
+    assert setup_models.SUGGESTED["codex"] == ("gpt-6.2-sol",)
 
 
 def test_stored_choices_are_none_without_a_block() -> None:
@@ -360,7 +360,7 @@ OLD_COPILOT_BLOCK: str = """<!-- python-code-standards:models -->
 COPILOT_BLOCK: str = OLD_COPILOT_BLOCK.replace("\n<!-- /", f"\n\n{COPILOT_GUARD}\n<!-- /")
 """Copilot's defaults as setup writes them now, the coder guard last."""
 
-CLAUDE_FALLBACK: str = "- Adversarial code-review fallback, each only when the one before is unavailable: a `fable` subagent, then `copilot`"
+CLAUDE_FALLBACK: str = "- Adversarial code-review fallback, each only when the one before is unavailable: a `fable` subagent (effort high), then `copilot`"
 """Claude Code's fixed review fallback line, rendered after the reviewer-model line."""
 
 CHECKLIST: tuple[str, ...] = (
