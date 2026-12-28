@@ -85,7 +85,7 @@ per check, pass or fail:
 
 For each failure, offer the fix (pull or push the default branch, `gh auth login` for the
 user to type, installing the hook as `docs/manual-setup.md` describes) or say how nightshift
-will work around it: local branches only, or reviews left pending.
+will work around it: local branches only, or reviews left pending and then settled by a logged decision.
 
 ### 2. Confirm scope
 

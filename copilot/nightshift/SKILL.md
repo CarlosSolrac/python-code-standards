@@ -218,8 +218,8 @@ Repeat until every task is `done` or `blocked`:
    and `mode: "sync"`, and wait for it. Sync matters: a background subagent would let the
    turn end and a watchdog wake-up start the same task a second time. Run one task at a
    time. The brief gives the task, its done-check, its branch base, its worktree if one
-   exists, the log path, the review model id or rotation, the `adversarial` setting, and the
-   full path of this file. It tells the subagent to read this file and follow *Authority*,
+   exists, the log path, the review model id or rotation, the `adversarial` setting, any
+   decision about a reviewer that is gone for the night, and the full path of this file. It tells the subagent to read this file and follow *Authority*,
    *Host facts*, *Task steps*, *Reviews*, *Decisions*, *Blockers* and *Log format*; never
    to call `ask_user`; to start no other task; and to end by reporting the task's status and
    PR link. It also states that the coordinator explicitly requests nested delegation: the
@@ -231,7 +231,8 @@ Repeat until every task is `done` or `blocked`:
 4. Continue straight to the next task in the same turn.
 
 When no task is left `todo`, write the *Morning summary*. If reviews are still pending, set
-`Status: waiting for reviews`, wait 20 minutes (two sync `Start-Sleep -Seconds 600` shell
+`Status: waiting for reviews`. Only when the status changes to that, not on later wake-ups,
+add the *Timeline* entry `<YYYY-MM-DD HH:MM> waiting for reviews`. Then wait 20 minutes (two sync `Start-Sleep -Seconds 600` shell
 calls), retry them, update the summary, and repeat; if the turn ends meanwhile, the watchdog
 resumes it. A reviewer that is gone for the night is not waited for: settle its reviews with
 a decision (*When the reviewer is gone for the night*). Once none are pending, set `Status: complete` and `Finished:` (see *Log
@@ -277,7 +278,8 @@ The task subagent works through these:
    whose body lists what changed, how it was verified, and the decision and blocker entries
    for this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is
    green, the whole-branch and adversarial reviews have no reproduced findings left, and the
-   PR changes nothing under `.github/workflows/`, and its base is the default branch, run
+   PR changes nothing under `.github/workflows/`, and its base is the default branch, and no
+   review of it was settled by a decision (*When the reviewer is gone for the night*), run
    `gh pr merge --merge --delete-branch`, then `git fetch --prune` and base the next task on
    `origin/<default>`; never switch or pull in the user's own checkout. Delete the local
    branch once its worktree is removed, and mark the task `done` with the PR link and
@@ -286,7 +288,7 @@ The task subagent works through these:
    merging it would land in that branch, not the default one. It stays open, marked `done —
    not merged (stacked on #<base PR>)`, for the user to retarget once its base merges; a task
    that depends on it stacks on it in turn (step 1). A task with reviews pending (*When the reviewer is unavailable*) is
-   not merged until they pass; its catch-up merges it. Remove the worktree once the branch
+   not merged until they pass; its catch-up merges it if every condition above holds. Remove the worktree once the branch
    is pushed; keep it if the push failed so nothing is lost, or while its
    reviews are pending.
 
@@ -397,7 +399,8 @@ a deep review. It is gone for the night when one of these holds:
 - the session does not offer the model, or the account has no access to it;
 - its reported retry time is more than six hours away;
 - no task is left `todo`, and every retry for six hours since then has failed. Count from
-  the *Timeline* entry that set `waiting for reviews`, so a resumed night keeps its count.
+  the latest dated `waiting for reviews` entry in the *Timeline* (*Work loop*), so a resumed
+  night keeps its count.
 
 A rotation is gone only when this holds for every model in it. Do not keep retrying. What to
 do instead is a question you would have asked the user, so answer it with a decision entry
@@ -415,13 +418,24 @@ The replacement reviewer is the default. Choose another option only for a reason
 states, such as no suitable model answering. One entry covers the same reviewer for the whole
 night; later tasks link to it.
 
-Then carry it out, in a task subagent as in step 5, for every review the reviewer still owes:
-run the replacement reviews, handle their findings as *Reviews* does, and push the fixes. In
-the PR body replace `Review pending` with who reviewed instead and a copy of the decision
-entry. No option merges the PR, because the user did not choose this reviewer: leave it open,
-mark the task `done — not merged`, remove its worktree and its *Reviews pending* entries, and
-put the PR and the missing model under **Needs you**. If the reviewer answers again later,
-use it for new reviews; the settled ones stay settled.
+Then carry it out for every review that reviewer owes. Handle the findings of replacement
+reviews as *Reviews* does. A reviewer that has only failed for now is not covered: its reviews
+stay pending.
+
+- **While a task is running**, whether the decision is new or from an earlier task, the task
+  subagent applies it in place: the replacement runs each review as it comes due, and the task
+  goes on.
+- **For reviews already pending**, a task subagent runs them as in step 5 above and pushes the
+  fixes. Remove only the entries this decision settles. While the task has other pending
+  entries, it stays `done — reviews pending` and keeps its worktree and the `Review pending`
+  line. After the last one, replace that line with the verdicts, mark the task
+  `done — not merged` and remove its worktree.
+
+Nightshift never merges a PR with a review settled this way, even when every other review is
+clean, because the user did not choose this reviewer. Say in the PR body who reviewed
+instead, with a copy of the decision entry, and put the PR and the missing model under
+**Needs you**. If the reviewer answers again later, use it for new reviews; the settled ones
+stay settled.
 
 ## Decisions
 
