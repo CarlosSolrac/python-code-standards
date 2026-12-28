@@ -83,7 +83,18 @@ so, and blocks the main session from stopping while the log is `in progress` or
   subagents (default `claude-opus-5.5`); the *Adversarial code-review model* runs every
   review (default `gpt-6-astra`). Never substitute Codex — the Codex plugin or companion
   script of the Claude version — for it; `gpt-5.3-codex` runs only as one of the deep
-  reviewers in `adversarial=thorough` (*Reviews*).
+  reviewers in `adversarial=thorough` (*Reviews*) or when the block names it.
+- **Review rotation.** The block may hold an *Adversarial code-review rotation* line, models
+  separated by `→`, instead of the single model line; if it holds both, the rotation wins.
+  *The review model* then means the next model in the rotation: each review pass uses the
+  one after the model that ran the previous pass, and the last is followed by the first. The
+  position carries across review points and tasks. Log each pass in the *Timeline* with its
+  review point, model, position in the rotation (for example `2/4`) and verdict, and read the
+  position from the latest such entry; with none, start at the first model. Stand-ins, setup
+  checks and deep reviews do not move the rotation, so log them without a position. When a
+  model fails, log it, put it under *Needs you* if it is not offered at all, and run the same
+  pass on the next one. The reviewer is unavailable (*When the reviewer is unavailable*) only
+  when every model in the rotation has failed that pass.
 - **Unattended permissions.** The user starts the night in autopilot with all permissions
   allowed (*Running it*). Autopilot denies any request that would still prompt, such as a
   hook's `ask` or a command that needs to leave the sandbox; such a denial says the CLI was
@@ -157,7 +168,8 @@ Check once and record the results under `## Setup` in the log.
   runs `nightshift-hook.ps1` for `agentStop`, for `notification` with matcher
   `permission_prompt`, and for `preToolUse` with matcher `ask_user`. If it does not, an
   early stop ends the night: log it under *Needs you* and continue.
-- Models: read them (*Host facts*) and record the coding and review model ids in effect.
+- Models: read them (*Host facts*) and record the coding and review model ids in effect, the
+  whole rotation in order if there is one.
 - Repository root (`git rev-parse --show-toplevel`) and default branch. Not a git
   repository: write the log, mark it `complete` with `Finished:` set and a blocker explaining
   that nightshift needs git to keep work reversible, write the *Morning summary* with its
@@ -168,9 +180,11 @@ Check once and record the results under `## Setup` in the log.
   `package.json`, Makefile, CI workflows. Run them once on the default branch so you know
   which failures were already there before you touched anything.
 - Reviewer: start a `general-purpose` agent and have it start a `code-review` agent with the
-  review model that replies only `ok`, the same nesting the reviews use (*Reviews*). If
-  it fails, follow *When the reviewer is unavailable*: the work goes on and every review
-  waits until the reviewer answers.
+  review model that replies only `ok`, the same nesting the reviews use (*Reviews*). With a
+  rotation, have it start one for each model and record which ones answer; these checks do
+  not move the rotation. If the review model, or every model in the rotation, fails, follow
+  *When the reviewer is unavailable*: the work goes on and every review waits until the
+  reviewer answers.
 - Add `.nightshift/` to `.git/info/exclude` so the log is never committed.
 
 ### Plan
@@ -204,8 +218,8 @@ Repeat until every task is `done` or `blocked`:
    and `mode: "sync"`, and wait for it. Sync matters: a background subagent would let the
    turn end and a watchdog wake-up start the same task a second time. Run one task at a
    time. The brief gives the task, its done-check, its branch base, its worktree if one
-   exists, the log path, the review model id, the `adversarial` setting, and the full path
-   of this file. It tells the subagent to read this file and follow *Authority*,
+   exists, the log path, the review model id or rotation, the `adversarial` setting, and the
+   full path of this file. It tells the subagent to read this file and follow *Authority*,
    *Host facts*, *Task steps*, *Reviews*, *Decisions*, *Blockers* and *Log format*; never
    to call `ask_user`; to start no other task; and to end by reporting the task's status and
    PR link. It also states that the coordinator explicitly requests nested delegation: the
@@ -257,7 +271,8 @@ The task subagent works through these:
 4. Hit a blocker → follow *Blockers*.
 5. Finished: all done-checks and project checks pass (apart from failures you recorded as
    pre-existing), and the whole-branch and adversarial reviews are done or logged as
-   pending (see *When the reviewer is unavailable*). Push, and open a ready (not draft) PR
+   pending (see *When the reviewer is unavailable*). Make sure a review covers the newest
+   commit (*Reviews*, point 5). Push, and open a ready (not draft) PR
    whose body lists what changed, how it was verified, and the decision and blocker entries
    for this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is
    green, the whole-branch and adversarial reviews have no reproduced findings left, and the
@@ -308,8 +323,10 @@ that does not reproduce is noted in the task's timeline and changes nothing. Rev
      adversarial one. Edge cases beyond the task go under *Suggestions* with their
      reproduction, for the user to decide.
    - `thorough`: run it as a deep review — the review-model reviewer plus five more
-     `general-purpose` reviewers on `gpt-6.1-sol`, `gpt-5.3-codex`, `gemini-4-argon`,
-     `grok-4.7` and `mai-code-2`, all six started in one response with
+     `general-purpose` reviewers on `gpt-6.1-sol`, `gpt-5.3-codex`, `gemini-4-neon`,
+     `grok-4.7` and `mai-code-2` (with a rotation, the review-model seat goes to its first
+     model that answers and is not one of these five, or to `gpt-6-astra` if there is none),
+     all six started in one response with
      `mode: "background"`, each with the same brief. Wait for all six with `read_agent` and
      `wait: true` before doing anything else, then consolidate:
      merge duplicates, note which models raised each finding (agreement raises confidence),
@@ -317,9 +334,21 @@ that does not reproduce is noted in the task's timeline and changes nothing. Rev
      ordinary review, and run the deep review again until it approves, for at most three
      rounds. Of the findings left after the third, one that breaks what the task asked for
      or its done-check makes the task `blocked`; the rest go under *Suggestions*. Never
-     replace a reviewer whose model fails; log it under *Reviews pending*.
+     replace one of the five whose model fails, or a single review model; log it under
+     *Reviews pending*.
 
    Push after this step.
+5. **Before every PR command.** The user may have a hook that refuses `gh pr create`, drafts
+   included, and `gh pr merge` unless a `code-review` agent started in this session after the
+   newest commit and completed. So before each of them, check that a `code-review` run on the
+   whole branch, `git diff <task base>...HEAD`, did exactly that. If not, which is usual after
+   a fix from point 4 or in a resumed night, run one. Handle its findings as in point 2,
+   commit any fix, push it and wait for CI again if the PR is already open, and repeat, for at
+   most three rounds. Commit no fix after the third, so that its review still covers the
+   newest commit; the findings left are handled as in point 2. For the draft PR of a blocked
+   task (*Blockers*), run one round, fix nothing, and list the findings in the PR body. If no
+   such review completes, or the hook still refuses, push the branch, open or merge no PR, and
+   log a blocker: never work around the hook.
 
 Design tradeoffs, which the protocol sends to the user, become decision entries instead.
 Count the reviews per task in the plan table (for example `5 + adversarial`, or
@@ -338,7 +367,8 @@ every one of them run.
    review through a `code-review` agent with the coding model, never one left to its
    configured default, which could be Codex. If the coding model is the one failing, use
    any other non-Codex model the session offers and name it in the log. Handle its findings
-   as *Reviews* does. Never use Codex. The whole-branch and adversarial points have no stand-in. This review replaces
+   as *Reviews* does. Never use Codex. The whole-branch and adversarial points have no stand-in.
+   Point 5 may use one to open the PR, never to merge it. This review replaces
    none of the missed ones: they stay under *Reviews pending* and still run. Count these
    apart in the plan table (for example `2 + 3 stand-in`).
 3. **Keep working.** Commit the unit anyway and record the last commit the review model did
