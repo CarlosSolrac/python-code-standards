@@ -89,11 +89,12 @@ so, and blocks the main session from stopping while the log is `in progress` or
   *The review model* then means the next model in the rotation: each review pass uses the
   one after the model that ran the previous pass, and the last is followed by the first. The
   position carries across review points and tasks. Log each pass in the *Timeline* with its
-  review point, model and verdict, and read the position from the latest such entry; with
-  none, start at the first model. When a model fails, log it, put it under *Needs you* if it
-  is not offered at all, and run the same pass on the next one. The reviewer is unavailable
-  (*When the reviewer is unavailable*) only when every model in the rotation has failed that
-  pass.
+  review point, model, position in the rotation (for example `2/4`) and verdict, and read the
+  position from the latest such entry; with none, start at the first model. Stand-ins, setup
+  checks and deep reviews do not move the rotation, so log them without a position. When a
+  model fails, log it, put it under *Needs you* if it is not offered at all, and run the same
+  pass on the next one. The reviewer is unavailable (*When the reviewer is unavailable*) only
+  when every model in the rotation has failed that pass.
 - **Unattended permissions.** The user starts the night in autopilot with all permissions
   allowed (*Running it*). Autopilot denies any request that would still prompt, such as a
   hook's `ask` or a command that needs to leave the sandbox; such a denial says the CLI was
@@ -217,8 +218,8 @@ Repeat until every task is `done` or `blocked`:
    and `mode: "sync"`, and wait for it. Sync matters: a background subagent would let the
    turn end and a watchdog wake-up start the same task a second time. Run one task at a
    time. The brief gives the task, its done-check, its branch base, its worktree if one
-   exists, the log path, the review model id or rotation, the `adversarial` setting, and the full path
-   of this file. It tells the subagent to read this file and follow *Authority*,
+   exists, the log path, the review model id or rotation, the `adversarial` setting, and the
+   full path of this file. It tells the subagent to read this file and follow *Authority*,
    *Host facts*, *Task steps*, *Reviews*, *Decisions*, *Blockers* and *Log format*; never
    to call `ask_user`; to start no other task; and to end by reporting the task's status and
    PR link. It also states that the coordinator explicitly requests nested delegation: the
@@ -324,8 +325,8 @@ that does not reproduce is noted in the task's timeline and changes nothing. Rev
    - `thorough`: run it as a deep review — the review-model reviewer plus five more
      `general-purpose` reviewers on `gpt-6.1-sol`, `gpt-5.3-codex`, `gemini-4-neon`,
      `grok-4.7` and `mai-code-2` (with a rotation, the review-model seat goes to its first
-     model that is not one of these five, or to `gpt-6-astra` if all are, and the deep review
-     does not move the rotation), all six started in one response with
+     model that answers and is not one of these five, or to `gpt-6-astra` if there is none),
+     all six started in one response with
      `mode: "background"`, each with the same brief. Wait for all six with `read_agent` and
      `wait: true` before doing anything else, then consolidate:
      merge duplicates, note which models raised each finding (agreement raises confidence),
@@ -333,16 +334,21 @@ that does not reproduce is noted in the task's timeline and changes nothing. Rev
      ordinary review, and run the deep review again until it approves, for at most three
      rounds. Of the findings left after the third, one that breaks what the task asked for
      or its done-check makes the task `blocked`; the rest go under *Suggestions*. Never
-     replace a reviewer whose model fails; log it under *Reviews pending*.
+     replace one of the five whose model fails, or a single review model; log it under
+     *Reviews pending*.
 
    Push after this step.
-5. **Before the PR is opened, and again before it is merged.** The user may have a hook that
-   refuses `gh pr create` and `gh pr merge` unless a `code-review` agent started after the
-   newest commit and completed. If any commit on the branch is newer than the start of its
-   last completed `code-review` run, which is usual after a fix from point 4, run one on
-   `git diff <task base>...HEAD`. Handle its findings as in point 2, commit any fix, push it
-   and wait for CI again if the PR is already open, and repeat this point, for at most three
-   rounds. If the hook still refuses, that is a blocker: never work around it.
+5. **Before every PR command.** The user may have a hook that refuses `gh pr create`, drafts
+   included, and `gh pr merge` unless a `code-review` agent started in this session after the
+   newest commit and completed. So before each of them, check that a `code-review` run on the
+   whole branch, `git diff <task base>...HEAD`, did exactly that. If not, which is usual after
+   a fix from point 4 or in a resumed night, run one. Handle its findings as in point 2,
+   commit any fix, push it and wait for CI again if the PR is already open, and repeat, for at
+   most three rounds. Commit no fix after the third, so that its review still covers the
+   newest commit; the findings left are handled as in point 2. For the draft PR of a blocked
+   task (*Blockers*), run one round, fix nothing, and list the findings in the PR body. If no
+   such review completes, or the hook still refuses, push the branch, open or merge no PR, and
+   log a blocker: never work around the hook.
 
 Design tradeoffs, which the protocol sends to the user, become decision entries instead.
 Count the reviews per task in the plan table (for example `5 + adversarial`, or

@@ -242,6 +242,9 @@ rotation line. Nightshift uses the next model for each review pass:
 - Adversarial code-review rotation: `GPT-6.2 Sol` → `MAI Code 2` → `GPT-5.3 Codex` → `Gemini 4 Neon`
 ```
 
+The deep review of `adversarial=thorough` is different. It always uses its own fixed list of
+models, plus one from the rotation or GPT-6 Astra.
+
 `setup-standards.sh` does not know the rotation line. With `-y` it keeps an existing block.
 Without `-y` it writes the block again with a single model line, and the rotation is lost.
 
