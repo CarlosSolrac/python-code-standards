@@ -57,7 +57,8 @@ per check, pass or fail:
   review model ids it gives, the whole rotation if it has one, or the defaults that apply
   without it.
 - **Reviewer answers.** Start a `general-purpose` agent and have it start a `code-review`
-  agent with the review model that replies only `ok`: overnight, reviews run one level down,
+  agent with the newest version of the review model (nightshift's *Host facts*) that replies
+  only `ok`, and report the named and the newest version: overnight, reviews run one level down,
   inside each task's subagent, so this tests the nesting too. With a rotation, have it start
   one for each model and name any that fails. A failure is not fatal — nightshift uses the
   next model in the rotation, or logs reviews as pending when none answers, and settles

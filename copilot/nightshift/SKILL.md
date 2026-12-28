@@ -84,6 +84,15 @@ so, and blocks the main session from stopping while the log is `in progress` or
   review (default `gpt-6-astra`). Never substitute Codex — the Codex plugin or companion
   script of the Claude version — for it; `gpt-5.3-codex` runs only as one of the deep
   reviewers in `adversarial=thorough` (*Reviews*) or when the block names it.
+- **Newest version of each review model.** Every review model named in the block or in this
+  file stands for the newest version of its family. Take the model ids that the `task` tool
+  offers, keep those with the same name once the version number is removed, and use the
+  highest version: `gpt-6-astra` becomes `gpt-6.3-astra` when that is offered. The other words
+  must match, so `mai-code-2` never becomes `mai-code-2-flash`, and `gpt-5.3-codex` never
+  becomes a Sol model. Test the newest version in the *Preflight*; if it does not answer, test
+  the named version and use that. Record named → used under `## Setup`, and use the recorded
+  versions all night, also after a resume. If two names give the same model, use it once. The
+  *Coding model* stays as named.
 - **Review rotation.** The block may hold an *Adversarial code-review rotation* line, models
   separated by `→`, instead of the single model line; if it holds both, the rotation wins.
   *The review model* then means the next model in the rotation: each review pass uses the
@@ -168,8 +177,8 @@ Check once and record the results under `## Setup` in the log.
   runs `nightshift-hook.ps1` for `agentStop`, for `notification` with matcher
   `permission_prompt`, and for `preToolUse` with matcher `ask_user`. If it does not, an
   early stop ends the night: log it under *Needs you* and continue.
-- Models: read them (*Host facts*) and record the coding and review model ids in effect, the
-  whole rotation in order if there is one.
+- Models: read them (*Host facts*), find the newest version of each review model, and record
+  the coding and review model ids in effect, the whole rotation in order if there is one.
 - Repository root (`git rev-parse --show-toplevel`) and default branch. Not a git
   repository: write the log, mark it `complete` with `Finished:` set and a blocker explaining
   that nightshift needs git to keep work reversible, write the *Morning summary* with its
@@ -180,8 +189,9 @@ Check once and record the results under `## Setup` in the log.
   `package.json`, Makefile, CI workflows. Run them once on the default branch so you know
   which failures were already there before you touched anything.
 - Reviewer: start a `general-purpose` agent and have it start a `code-review` agent with the
-  review model that replies only `ok`, the same nesting the reviews use (*Reviews*). With a
-  rotation, have it start one for each model and record which ones answer; these checks do
+  newest version of the review model (*Host facts*) that replies only `ok`, the same nesting the
+  reviews use (*Reviews*). With `adversarial=thorough`, do the same for the five deep
+  reviewers. With a rotation, have it start one for each model and record which ones answer; these checks do
   not move the rotation. If the review model, or every model in the rotation, fails, follow
   *When the reviewer is unavailable*: the work goes on, and each review waits for the
   reviewer or, if it is gone for the night, is settled by a decision.
@@ -219,7 +229,8 @@ Repeat until every task is `done` or `blocked`:
    turn end and a watchdog wake-up start the same task a second time. Run one task at a
    time. The brief gives the task, its done-check, its branch base, its worktree if one
    exists, the log path, the review model id or rotation, the `adversarial` setting, any
-   decision about a reviewer that is gone for the night, and the full path of this file. It tells the subagent to read this file and follow *Authority*,
+   decision about a reviewer that is gone for the night, and the full path of this file. It
+   tells the subagent to read this file and follow *Authority*,
    *Host facts*, *Task steps*, *Reviews*, *Decisions*, *Blockers* and *Log format*; never
    to call `ask_user`; to start no other task; and to end by reporting the task's status and
    PR link. It also states that the coordinator explicitly requests nested delegation: the
@@ -231,9 +242,10 @@ Repeat until every task is `done` or `blocked`:
 4. Continue straight to the next task in the same turn.
 
 When no task is left `todo`, write the *Morning summary*. If reviews are still pending, set
-`Status: waiting for reviews`. Only when the status changes to that, not on later wake-ups,
-add the *Timeline* entry `<YYYY-MM-DD HH:MM> waiting for reviews`. Then wait 20 minutes (two sync `Start-Sleep -Seconds 600` shell
-calls), retry them, update the summary, and repeat; if the turn ends meanwhile, the watchdog
+`Status: waiting for reviews` and, in the same write, add the *Timeline* entry
+`<YYYY-MM-DD HH:MM> waiting for reviews`. Add it only when the status changes, or when a log
+that is already waiting has no such entry. Then wait 20 minutes (two sync
+`Start-Sleep -Seconds 600` shell calls), retry them, update the summary, and repeat; if the turn ends meanwhile, the watchdog
 resumes it. A reviewer that is gone for the night is not waited for: settle its reviews with
 a decision (*When the reviewer is gone for the night*). Once none are pending, set `Status: complete` and `Finished:` (see *Log
 format*), rewrite the summary's times line from them, and stop with the *Close-the-session warning*. Do not look for more work.
@@ -272,8 +284,9 @@ The task subagent works through these:
    then act on it (see *Decisions*).
 4. Hit a blocker → follow *Blockers*.
 5. Finished: all done-checks and project checks pass (apart from failures you recorded as
-   pre-existing), and the whole-branch and adversarial reviews are done or logged as
-   pending (see *When the reviewer is unavailable*). Make sure a review covers the newest
+   pre-existing), and the whole-branch and adversarial reviews are done, logged as pending
+   (see *When the reviewer is unavailable*) or settled by a decision (*When the reviewer is
+   gone for the night*). Make sure a review covers the newest
    commit (*Reviews*, point 5). Push, and open a ready (not draft) PR
    whose body lists what changed, how it was verified, and the decision and blocker entries
    for this task, copied from the log. Wait for CI with `gh pr checks --watch`. When CI is
@@ -386,8 +399,9 @@ one that will not, see *When the reviewer is gone for the night*.
 5. **When the reviewer answers again**, run what was missed, oldest task first, before new
    work. Commits that missed their unit review get one review of
    `git diff <last reviewed commit>...HEAD`; then the task's whole-branch review and
-   adversarial review. Handle the findings as above, push the fixes to the same PR, replace
-   `Review pending` with the verdicts, merge the PR as *Task steps* step 5 does (or leave it
+   adversarial review. Handle the findings as above and push the fixes to the same PR. While
+   the task has other pending entries, remove only this one and stop there. After the last
+   one, replace `Review pending` with the verdicts, merge the PR as *Task steps* step 5 does (or leave it
    open and say why), mark the task `done`, remove its worktree, and remove the entry from *Reviews pending*. Each task's catch-up runs in a task subagent started as
    in *Work loop*, with the pending entry in its brief.
 
@@ -396,9 +410,9 @@ one that will not, see *When the reviewer is gone for the night*.
 A required reviewer is the single review model, the whole rotation, or one of the models of
 a deep review. It is gone for the night when one of these holds:
 
-- the session does not offer the model, or the account has no access to it;
-- its reported retry time is more than six hours away;
-- no task is left `todo`, and every retry for six hours since then has failed. Count from
+- the session offers no version of the model, or the account has no access to one;
+- its reported retry time is more than two hours away;
+- no task is left `todo`, and every retry for two hours since then has failed. Count from
   the latest dated `waiting for reviews` entry in the *Timeline* (*Work loop*), so a resumed
   night keeps its count.
 
@@ -416,7 +430,13 @@ work, choose the best one, and say why:
 
 The replacement reviewer is the default. Choose another option only for a reason the entry
 states, such as no suitable model answering. One entry covers the same reviewer for the whole
-night; later tasks link to it.
+night; later tasks link to it. If the replacement stops answering, do not wait for it: add the
+failure to the entry and choose again among the options left, at most one more replacement,
+then no further review. Reviews it already completed stay settled.
+
+With no further review, a missed review counts as settled, not done: list it in the PR body
+as left to the user. The task finishes with its other gates, and a stand-in may run *Reviews*
+point 5 to open the PR.
 
 Then carry it out for every review that reviewer owes. Handle the findings of replacement
 reviews as *Reviews* does. A reviewer that has only failed for now is not covered: its reviews
@@ -428,8 +448,9 @@ stay pending.
 - **For reviews already pending**, a task subagent runs them as in step 5 above and pushes the
   fixes. Remove only the entries this decision settles. While the task has other pending
   entries, it stays `done — reviews pending` and keeps its worktree and the `Review pending`
-  line. After the last one, replace that line with the verdicts, mark the task
-  `done — not merged` and remove its worktree.
+  line. For the last one, replace that line with the verdicts, mark the task
+  `done — not merged`, and only then remove the entry and the worktree, so that an
+  interrupted night finds the entry and repeats these steps.
 
 Nightshift never merges a PR with a review settled this way, even when every other review is
 clean, because the user did not choose this reviewer. Say in the PR body who reviewed

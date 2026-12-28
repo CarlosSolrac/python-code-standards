@@ -322,7 +322,8 @@ night:
   model in it. `adversarial=thorough` runs a deep review with the review model, gpt-6.1-sol,
   gpt-5.3-codex, gemini-4-neon, grok-4.7 and mai-code-2, consolidated, up to three rounds.
   With a rotation, the review model's place goes to the first rotation model outside those
-  five, or to GPT-6 Astra. If a required reviewer is gone for the night, nightshift logs a
+  five, or to GPT-6 Astra. Each name stands for the newest version of that model that Copilot
+  offers and that answers, so GPT-6 Astra can run as GPT-6.3 Astra. If a required reviewer is gone for the night, nightshift logs a
   decision with the options, their pros and cons, its choice and why, normally a replacement
   reviewer. It leaves those PRs open for you instead of retrying forever.
 - **Limits.** Copilot ends a turn after eight consecutive `agentStop` blocks, and MCP input
