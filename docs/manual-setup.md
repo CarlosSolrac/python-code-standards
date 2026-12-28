@@ -235,6 +235,16 @@ The last line before the end marker is the guard line. The guard line tells Copi
 open the instruction files of other agents. Keep the guard line in every block that you
 write.
 
+To use more than one review model, replace the `Adversarial code-review model` line with a
+rotation line. Nightshift uses the next model for each review pass:
+
+```markdown
+- Adversarial code-review rotation: `GPT-6.2 Sol` → `MAI Code 2` → `GPT-5.3 Codex` → `Gemini 4 Neon`
+```
+
+`setup-standards.sh` does not know the rotation line. With `-y` it keeps an existing block.
+Without `-y` it writes the block again with a single model line, and the rotation is lost.
+
 ### 6. Verify
 
 Run these commands. Show the user all of the output.
