@@ -183,8 +183,8 @@ Check once and record the results under `## Setup` in the log.
   review model that replies only `ok`, the same nesting the reviews use (*Reviews*). With a
   rotation, have it start one for each model and record which ones answer; these checks do
   not move the rotation. If the review model, or every model in the rotation, fails, follow
-  *When the reviewer is unavailable*: the work goes on and every review waits until the
-  reviewer answers.
+  *When the reviewer is unavailable*: the work goes on, and each review waits for the
+  reviewer or, if it is gone for the night, is settled by a decision.
 - Add `.nightshift/` to `.git/info/exclude` so the log is never committed.
 
 ### Plan
@@ -233,7 +233,8 @@ Repeat until every task is `done` or `blocked`:
 When no task is left `todo`, write the *Morning summary*. If reviews are still pending, set
 `Status: waiting for reviews`, wait 20 minutes (two sync `Start-Sleep -Seconds 600` shell
 calls), retry them, update the summary, and repeat; if the turn ends meanwhile, the watchdog
-resumes it. Once none are pending, set `Status: complete` and `Finished:` (see *Log
+resumes it. A reviewer that is gone for the night is not waited for: settle its reviews with
+a decision (*When the reviewer is gone for the night*). Once none are pending, set `Status: complete` and `Finished:` (see *Log
 format*), rewrite the summary's times line from them, and stop with the *Close-the-session warning*. Do not look for more work.
 
 ### Close-the-session warning
@@ -335,7 +336,8 @@ that does not reproduce is noted in the task's timeline and changes nothing. Rev
      rounds. Of the findings left after the third, one that breaks what the task asked for
      or its done-check makes the task `blocked`; the rest go under *Suggestions*. Never
      replace one of the five whose model fails, or a single review model; log it under
-     *Reviews pending*.
+     *Reviews pending*. Only a decision may replace one, once it is gone for the night
+     (*When the reviewer is gone for the night*).
 
    Push after this step.
 5. **Before every PR command.** The user may have a hook that refuses `gh pr create`, drafts
@@ -359,7 +361,8 @@ verdict, with the models that agreed, in the PR body.
 
 A review can fail mid-night — a usage limit, an outage, a model no longer offered. Work
 never waits on the reviewer, but a failed review is postponed, not skipped: the user wants
-every one of them run.
+every one of them run. The steps below are for a reviewer that may still answer tonight; for
+one that will not, see *When the reviewer is gone for the night*.
 
 1. **Log the failure** under `## Reviews pending`: the task, which review point it was, the
    model, the error text, and the retry time if one was given. Note it in the timeline.
@@ -386,8 +389,39 @@ every one of them run.
    open and say why), mark the task `done`, remove its worktree, and remove the entry from *Reviews pending*. Each task's catch-up runs in a task subagent started as
    in *Work loop*, with the pending entry in its brief.
 
-A model that is not offered at all will not recover on its own, so also put it under
-**Needs you**.
+### When the reviewer is gone for the night
+
+A required reviewer is the single review model, the whole rotation, or one of the models of
+a deep review. It is gone for the night when one of these holds:
+
+- the session does not offer the model, or the account has no access to it;
+- its reported retry time is more than six hours away;
+- no task is left `todo`, and every retry for six hours since then has failed. Count from
+  the *Timeline* entry that set `waiting for reviews`, so a resumed night keeps its count.
+
+A rotation is gone only when this holds for every model in it. Do not keep retrying. What to
+do instead is a question you would have asked the user, so answer it with a decision entry
+(*Decisions*), written before acting. Its issue names the model, the error and the reviews
+it leaves undone. Weigh at least these options, each with its pros and cons for tonight's
+work, choose the best one, and say why:
+
+- **Replacement reviewer:** another offered model runs the missed reviews. It is not the
+  coding model, not Codex, and not already in the same deep review; prefer a provider other
+  than the coding model's.
+- **Fewer reviewers:** for a deep review only, accept the verdict of the models that answered.
+- **No further review:** leave the missed reviews to the user.
+
+The replacement reviewer is the default. Choose another option only for a reason the entry
+states, such as no suitable model answering. One entry covers the same reviewer for the whole
+night; later tasks link to it.
+
+Then carry it out, in a task subagent as in step 5, for every review the reviewer still owes:
+run the replacement reviews, handle their findings as *Reviews* does, and push the fixes. In
+the PR body replace `Review pending` with who reviewed instead and a copy of the decision
+entry. No option merges the PR, because the user did not choose this reviewer: leave it open,
+mark the task `done — not merged`, remove its worktree and its *Reviews pending* entries, and
+put the PR and the missing model under **Needs you**. If the reviewer answers again later,
+use it for new reviews; the settled ones stay settled.
 
 ## Decisions
 
