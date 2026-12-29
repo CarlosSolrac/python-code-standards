@@ -57,10 +57,12 @@ per check, pass or fail:
   review model ids it gives, the whole rotation if it has one, or the defaults that apply
   without it.
 - **Reviewer answers.** Start a `general-purpose` agent and have it start a `code-review`
-  agent with the review model that replies only `ok`: overnight, reviews run one level down,
+  agent with the newest version of the review model (nightshift's *Host facts*) that replies
+  only `ok`, and report the named and the newest version: overnight, reviews run one level down,
   inside each task's subagent, so this tests the nesting too. With a rotation, have it start
   one for each model and name any that fails. A failure is not fatal — nightshift uses the
-  next model in the rotation, or logs reviews as pending when none answers — but say so.
+  next model in the rotation, or logs reviews as pending when none answers, and settles
+  them with a logged decision if the reviewer stays gone, leaving those PRs open — but say so.
 - **Watchdog hook installed.** `~/.copilot/hooks/nightshift.json` (or `$COPILOT_HOME/hooks/`)
   exists, parses, and runs `nightshift-hook.ps1` for `agentStop`, for `notification`
   with matcher `permission_prompt`, and for `preToolUse` with matcher `ask_user`, at a path
@@ -84,7 +86,7 @@ per check, pass or fail:
 
 For each failure, offer the fix (pull or push the default branch, `gh auth login` for the
 user to type, installing the hook as `docs/manual-setup.md` describes) or say how nightshift
-will work around it: local branches only, or reviews left pending.
+will work around it: local branches only, or reviews left pending and then settled by a logged decision.
 
 ### 2. Confirm scope
 
