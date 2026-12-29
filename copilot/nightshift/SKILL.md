@@ -89,8 +89,9 @@ so, and blocks the main session from stopping while the log is `in progress` or
   offers, keep those with the same name once the version number is removed, and use the
   highest version: `gpt-6-astra` becomes `gpt-6.3-astra` when that is offered. The other words
   must match, so `mai-code-2` never becomes `mai-code-2-flash`, and `gpt-5.3-codex` never
-  becomes a Sol model. Test the newest version in the *Preflight*; if it does not answer, test
-  the named version and use that. Record named → used under `## Setup`, and use the recorded
+  becomes a Sol model. In the *Preflight*, test the offered versions from the newest
+  down and use the first that answers; if none does, keep the newest and treat it as
+  unavailable. Record named → used under `## Setup`, and use the recorded
   versions all night, also after a resume. If two names give the same model, use it once. The
   *Coding model* stays as named.
 - **Review rotation.** The block may hold an *Adversarial code-review rotation* line, models
@@ -395,15 +396,20 @@ one that will not, see *When the reviewer is gone for the night*.
    meanwhile, and mark it `done — reviews pending`. Keep its worktree, because any review
    fixes will land there.
 4. **Retry** before starting each task and on every wake-up, but not before a reported
-   retry time.
+   retry time. Do not retry an entry marked `settled by D<n>` or `catch-up done, merge next`:
+   finish it instead (*When the reviewer is gone for the night*, or step 5).
 5. **When the reviewer answers again**, run what was missed, oldest task first, before new
    work. Commits that missed their unit review get one review of
    `git diff <last reviewed commit>...HEAD`; then the task's whole-branch review and
    adversarial review. Handle the findings as above and push the fixes to the same PR. While
    the task has other pending entries, remove only this one and stop there. After the last
-   one, replace `Review pending` with the verdicts, merge the PR as *Task steps* step 5 does (or leave it
-   open and say why), mark the task `done`, remove its worktree, and remove the entry from *Reviews pending*. Each task's catch-up runs in a task subagent started as
-   in *Work loop*, with the pending entry in its brief.
+   one, replace `Review pending` with the verdicts and mark the entry
+   `catch-up done, merge next`. Then merge the PR as *Task steps* step 5 does (or leave it
+   open and say why), mark the task `done`, remove its worktree, and only then remove the
+   entry from *Reviews pending*. A resumed night that finds this mark runs no review again
+   unless the merge needs one: it checks the PR's state with `gh pr view`, merges only if the
+   PR is still open, and finishes the remaining steps. Each task's catch-up runs in a task
+   subagent started as in *Work loop*, with the pending entry in its brief.
 
 ### When the reviewer is gone for the night
 
@@ -445,8 +451,10 @@ stay pending.
 - **While a task is running**, whether the decision is new or from an earlier task, the task
   subagent applies it in place: the replacement runs each review as it comes due, and the task
   goes on.
-- **For reviews already pending**, a task subagent runs them as in step 5 above and pushes the
-  fixes. Remove only the entries this decision settles. While the task has other pending
+- **For reviews already pending**, first mark each entry this decision covers
+  `settled by D<n>`, so that a resumed night continues with the decision and does not retry
+  the original reviewer. Then a task subagent runs them as in step 5 above, without its merge,
+  and pushes the fixes. Remove only the entries this decision settles. While the task has other pending
   entries, it stays `done — reviews pending` and keeps its worktree and the `Review pending`
   line. For the last one, replace that line with the verdicts, mark the task
   `done — not merged`, and only then remove the entry and the worktree, so that an
